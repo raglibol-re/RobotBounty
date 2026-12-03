@@ -33,6 +33,12 @@ The evaluator computes `submission_id` as the SHA-256 of the canonical submissio
 `release` with it. The contract rejects a second payout for the same id; detecting near-duplicates
 with different bytes is the evaluator's job.
 
+## SO-101 simulator prototype
+
+The [robotics setup](robotics/README.md) runs a MuJoCo pick-and-place scene with keyboard or SO-101
+leader control and records local LeRobot episodes. The D2 deliverable adds stacking across scene
+variations, submission evaluation, and export linked to testnet payouts.
+
 ## Run the tests
 
 ```bash
