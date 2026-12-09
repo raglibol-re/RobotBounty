@@ -1,0 +1,22 @@
+{
+  "task": "Stack the blue block on the green block.",
+  "version": "so101-stack-v1",
+  "license": "CC-BY-4.0",
+  "scene_sha256": "1f8927dd2ed92e33145f7ec39e55861dfcc19b92d72060dfa8ed6c94aa5b1d0e",
+  "arm_revision": "e68145d8bd793c27fa2c13e31369a616895c5acb",
+  "mujoco": "3.17.0",
+  "fps": 30,
+  "max_frames": 450,
+  "variants": {
+    "near": [0.225, 0.083],
+    "far": [0.205, 0.112]
+  },
+  "acceptance": {
+    "hold_frames": 30,
+    "max_center_offset_m": 0.018,
+    "min_upright_cosine": 0.995,
+    "min_gripper_rad": 0.5,
+    "max_linear_speed_m_s": 0.02,
+    "max_angular_speed_rad_s": 0.5
+  }
+}

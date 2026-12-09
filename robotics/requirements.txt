@@ -1,2 +1,3 @@
 mujoco==3.17.0
 lerobot[core-scripts,feetech]==0.7.0
+stellar-sdk==17.0.1

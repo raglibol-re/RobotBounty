@@ -36,8 +36,10 @@ with different bytes is the evaluator's job.
 ## SO-101 simulator prototype
 
 The [robotics setup](robotics/README.md) runs a MuJoCo pick-and-place scene with keyboard or SO-101
-leader control and records local LeRobot episodes. The D2 deliverable adds stacking across scene
-variations, submission evaluation, and export linked to testnet payouts.
+leader control and records local LeRobot episodes.
+
+The [D2 stacking example](robotics/D2.md) runs a sample bounty on Stellar testnet. Its evaluator
+replays submissions in MuJoCo and exports paid demonstrations as a LeRobot dataset with a payout manifest.
 
 ## Run the tests
 

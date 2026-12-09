@@ -20,8 +20,12 @@ TASK = "Pick up the blue cube and place it in the green bin."
 
 
 class Tabletop:
-    def __init__(self):
-        scene = HERE / "pick_place.xml"
+    task = TASK
+    outcome_key = "cube_in_bin"
+    outcome_name = "in_bin"
+    outcome_label = "Cube settled in bin"
+
+    def __init__(self, scene=HERE / "pick_place.xml"):
         if not (HERE / ".assets/robotstudio_so101/so101.xml").is_file():
             raise SystemExit("Run fetch_assets.py to download the SO-101 model first.")
         self.model = mujoco.MjModel.from_xml_path(str(scene))
@@ -52,6 +56,12 @@ class Tabletop:
         mujoco.mj_step(self.model, self.data, nstep=self.steps)
         mujoco.mj_forward(self.model, self.data)
 
+    def poses(self):
+        return {"cube": self.data.qpos[self.cube_qpos : self.cube_qpos + 7]}
+
+    def success(self):
+        return self.cube_in_bin()
+
     def cube_in_bin(self):
         cube = self.data.body("cube")
         offset = cube.xpos - self.data.body("bin").xpos
@@ -75,11 +85,12 @@ class Recorder:
         features = {
             "observation.state": joint_feature,
             "action": dict(joint_feature),
-            "observation.cube_pose": {
-                "dtype": "float32", "shape": (7,), "names": ["x", "y", "z", "qw", "qx", "qy", "qz"],
-            },
-            "observation.cube_in_bin": {"dtype": "bool", "shape": (1,), "names": ["in_bin"]},
+            f"observation.{sim.outcome_key}": {"dtype": "bool", "shape": (1,), "names": [sim.outcome_name]},
         }
+        for name in sim.poses():
+            features[f"observation.{name}_pose"] = {
+                "dtype": "float32", "shape": (7,), "names": ["x", "y", "z", "qw", "qx", "qy", "qz"],
+            }
         for camera in CAMERAS:
             features[f"observation.images.{camera}"] = {
                 "dtype": "video", "shape": (HEIGHT, WIDTH, 3), "names": ["height", "width", "channels"],
@@ -100,12 +111,13 @@ class Recorder:
     def capture(self, sim):
         data = sim.data
         frame = {
-            "task": TASK,
+            "task": sim.task,
             "observation.state": data.qpos[sim.joints].astype(np.float32),
             "action": data.ctrl[sim.actuators].astype(np.float32),
-            "observation.cube_pose": data.qpos[sim.cube_qpos : sim.cube_qpos + 7].astype(np.float32),
-            "observation.cube_in_bin": np.array([sim.cube_in_bin()]),
+            f"observation.{sim.outcome_key}": np.array([sim.success()]),
         }
+        for name, pose in sim.poses().items():
+            frame[f"observation.{name}_pose"] = pose.astype(np.float32)
         for key, camera in CAMERAS.items():
             self.renderer.update_scene(data, camera=camera, scene_option=sim.options)
             frame[f"observation.images.{key}"] = self.renderer.render()
@@ -115,7 +127,7 @@ class Recorder:
     def save(self, sim):
         if self.frames:
             self.dataset.save_episode(parallel_encoding=False)
-            print(f"Saved {self.frames} frames. Cube settled in bin: {sim.cube_in_bin()}", flush=True)
+            print(f"Saved {self.frames} frames. {sim.outcome_label}: {sim.success()}", flush=True)
             self.frames = 0
 
     def discard(self):

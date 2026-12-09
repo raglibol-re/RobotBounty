@@ -1,5 +1,7 @@
 # SO-101 simulator
 
+See [D2 stacking](D2.md) for the automated bounty and dataset export.
+
 Drive a virtual SO-101 follower in MuJoCo using the keyboard or a USB-connected SO-101 leader. The
 starter task is to place a blue cube in a green bin. Local LeRobot episodes include joint states,
 targets, cube pose, placement status, and front, overhead, and wrist video at 30 fps.
