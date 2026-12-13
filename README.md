@@ -2,7 +2,7 @@
 
 ## Live demo
 
-**LIVE_URL** (Stellar testnet, needs the [Freighter](https://www.freighter.app/) wallet)
+**https://robotbounty.vercel.app** (Stellar testnet, needs the [Freighter](https://www.freighter.app/) wallet)
 
 A [recorded end-to-end run](docs/evidence/d3-run.md) links every transaction on stellar.expert.
 

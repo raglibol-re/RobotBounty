@@ -1,7 +1,7 @@
 # Demo video script
 
 Length: about 2:45. Screen recording of a browser with the Freighter extension on Testnet, at
-LIVE_URL. Voiceover in English.
+https://robotbounty.vercel.app. Voiceover in English.
 
 **Before recording**
 
@@ -9,7 +9,7 @@ LIVE_URL. Voiceover in English.
   "Research Lab" (holds at least 5 test USDC from faucet.circle.com) and "Contributor".
 - Freighter is unlocked, "Research Lab" is selected.
 - A second tab is open on stellar.expert (testnet).
-- To film the refund, record scene 6 after the deadline of a bounty created a few minutes earlier
+- To film the refund, record scene 8 after the deadline of a bounty created a few minutes earlier
   (for example with a 10-minute deadline), or cut to an existing expired bounty.
 
 | # | Time | Screen and clicks | Voiceover |
