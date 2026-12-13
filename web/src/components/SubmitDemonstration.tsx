@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { txUrl } from "../config";
+import { config, txUrl } from "../config";
 import { checkSize, submissionId } from "../lib/submission";
 import { submitDemonstration, type SubmissionResult } from "../lib/evaluator";
 import type { Bounty } from "../lib/stellar";
@@ -56,8 +56,13 @@ export function SubmitDemonstration({ id, bounty, onPaid }: { id: bigint; bounty
       <h2>Submit a demonstration</h2>
       <p className="muted">
         The file goes to the evaluator, not to the contract. If the evaluator accepts it, it pays the reward to the
-        contributor address in the same step. Generate an example with{" "}
-        <code>python -m robotics.d2 sample near near.json</code>.
+        contributor address in the same step.
+      </p>
+      <p>
+        No demonstration at hand? Download a scripted example from the evaluator:{" "}
+        <a href={`${config.evaluatorUrl}/sample?variant=near`}>near layout</a> or{" "}
+        <a href={`${config.evaluatorUrl}/sample?variant=far`}>far layout</a>. Each example can be paid once per
+        bounty.
       </p>
       {full && <p className="notice">This bounty has no funded budget left for another reward right now.</p>}
       <form onSubmit={upload}>

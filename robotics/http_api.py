@@ -2,8 +2,9 @@
 
 POST /submissions takes a multipart upload and calls robotics.d2.accept, which replays the
 submission and pays it through the bounty contract. GET /health reports the evaluator address
-that bounties must name. Paths are matched by suffix, so the same handler serves /health locally
-and /api/health on Vercel.
+that bounties must name. GET /sample returns a scripted example demonstration, generated on the
+evaluator's own machine. Paths are matched by suffix, so the same handler serves /health
+locally and /api/health on Vercel.
 """
 
 import argparse
@@ -20,7 +21,7 @@ from stellar_sdk import Keypair
 
 from . import testnet
 from .d2 import Duplicate, accept
-from .stacking import MAX_BYTES, TERMS_HASH, Rejected, digest
+from .stacking import MAX_BYTES, SPEC, TERMS_HASH, Rejected, Stacking, canonical, digest, sample
 
 # Contract errors that can surface while the evaluator calls `release`.
 CONTRACT_ERRORS = {
@@ -50,6 +51,13 @@ def health(config):
         "ok": True, "evaluator": config["signer"].public_key, "contract": config["contract"],
         "terms_hash": TERMS_HASH, "max_bytes": MAX_BYTES,
     }
+
+
+def example(query):
+    variant = dict(p.split("=", 1) for p in query.split("&") if "=" in p).get("variant", "near")
+    if variant not in SPEC["variants"]:
+        return 400, {"error": f"variant must be one of {', '.join(SPEC['variants'])}."}
+    return 200, canonical(sample(Stacking(), variant))
 
 
 def form_fields(content_type, body):
@@ -122,6 +130,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.route() == "health":
             self.reply(*health(settings()))
+        elif self.route() == "sample":
+            status, body = example(self.path.partition("?")[2])
+            if status != 200:
+                return self.reply(status, body)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Disposition", 'attachment; filename="stacking-example.json"')
+            self.send_header("Content-Length", str(len(body)))
+            self.cors()
+            self.end_headers()
+            self.wfile.write(body)
         else:
             self.reply(404, {"error": "Not found."})
 

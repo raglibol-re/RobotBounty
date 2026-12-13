@@ -24,6 +24,17 @@ app then only needs a different `VITE_EVALUATOR_URL`.
 `release`. `terms_hash` is the task this evaluator verifies. The web app prefills both when a
 requester creates a bounty. Returns 503 if the evaluator key is not configured.
 
+## `GET /sample?variant=near|far`
+
+Returns a scripted example demonstration for the stacking task as a downloadable file
+(`stacking-example.json`). The evaluator generates it on its own machine, so the file passes its
+replay check. The web app links to it so reviewers can try the flow without recording anything.
+The same variant always produces the same file, so each example can be paid once per bounty.
+
+MuJoCo replays are not bit-identical across platforms. A file generated on Windows or macOS can
+fail the replay check of an evaluator running on Linux (for example on Vercel) with
+"Observation disagrees with replay". See [the limitation in the README](../README.md#known-limitations).
+
 ## `POST /submissions`
 
 `multipart/form-data` with three fields:

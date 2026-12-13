@@ -5,6 +5,7 @@
 #
 #   EVALUATOR_URL=http://127.0.0.1:8787 ./scripts/e2e-demo.sh      # local evaluator
 #   EVALUATOR_URL=https://<deployment>/api ./scripts/e2e-demo.sh    # deployed evaluator
+# Set VERCEL_PROTECTION_BYPASS for a protected Vercel preview deployment.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -21,12 +22,12 @@ else
   PYTHON="${PYTHON:-python3}"
 fi
 command -v "$PYTHON" >/dev/null 2>&1 || fail "Python not found. Set up robotics/.venv as described in the README."
-"$PYTHON" -c "import mujoco, stellar_sdk, requests" 2>/dev/null \
+"$PYTHON" -c "import stellar_sdk, requests" 2>/dev/null \
   || fail "Missing Python packages. Run: $PYTHON -m pip install -r robotics/requirements-evaluator.txt"
-[[ -f robotics/.assets/robotstudio_so101/so101.xml ]] \
-  || fail "Missing SO-101 model. Run: $PYTHON robotics/fetch_assets.py"
 command -v curl >/dev/null 2>&1 || fail "curl not found."
-curl -fsS --max-time 30 "$EVALUATOR_URL/health" >/dev/null \
+BYPASS=()
+[[ -n "${VERCEL_PROTECTION_BYPASS:-}" ]] && BYPASS=(-H "x-vercel-protection-bypass: $VERCEL_PROTECTION_BYPASS")
+curl -fsS --max-time 60 "${BYPASS[@]}" "$EVALUATOR_URL/health" >/dev/null \
   || fail "Evaluator not reachable at $EVALUATOR_URL/health. Start it with: $PYTHON -m robotics.http_api"
 curl -sS --max-time 30 -o /dev/null https://soroban-testnet.stellar.org \
   || fail "Stellar testnet RPC is not reachable."

@@ -7,6 +7,9 @@ the rest, and writes a Markdown receipt with stellar.expert links.
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
+import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -15,12 +18,22 @@ import requests
 from stellar_sdk import Asset, Keypair, SorobanServer, scval, xdr
 
 from . import testnet
-from .stacking import TERMS_HASH, Stacking, canonical, digest, sample
 
+
+# Same canonical form as robotics/stacking.py, without importing MuJoCo.
+TASK = json.loads((Path(__file__).resolve().parent / "stack-task.json").read_text())
+TERMS_HASH = hashlib.sha256(
+    (json.dumps(TASK, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n").encode()
+).hexdigest()
 UNIT = 10_000_000
 REWARD = 1 * UNIT
 BUDGET = 3 * UNIT
 FRIENDBOT = "https://friendbot.stellar.org"
+# Preview deployments on Vercel are protected; this header lets the script through.
+HEADERS = (
+    {"x-vercel-protection-bypass": os.environ["VERCEL_PROTECTION_BYPASS"]}
+    if os.environ.get("VERCEL_PROTECTION_BYPASS") else {}
+)
 
 
 class Failed(RuntimeError):
@@ -38,7 +51,7 @@ def expect(condition, message):
 
 def evaluator_health(url):
     try:
-        response = requests.get(f"{url}/health", timeout=30)
+        response = requests.get(f"{url}/health", headers=HEADERS, timeout=30)
         body = response.json()
     except (requests.RequestException, ValueError) as error:
         raise Failed(f"Evaluator at {url} is not reachable: {error}") from error
@@ -51,6 +64,7 @@ def upload(url, bounty, contributor, payload):
         f"{url}/submissions",
         data={"bounty_id": str(bounty), "contributor": contributor},
         files={"file": ("submission.json", payload, "application/json")},
+        headers=HEADERS,
         timeout=120,
     )
     try:
@@ -142,9 +156,13 @@ def main():
         expect(health["terms_hash"] == TERMS_HASH, "Evaluator checks a different task than robotics/stack-task.json.")
         print(f"   evaluator address {evaluator}", flush=True)
 
-        step("Replay a scripted demonstration locally")
-        payload = canonical(sample(Stacking(), "near"))
-        submission_id = digest(payload)
+        # The evaluator generates the example itself: MuJoCo replays are not bit-identical across
+        # platforms, so a file recorded on another machine can fail the evaluator's replay check.
+        step("Download a scripted demonstration from the evaluator")
+        response = requests.get(f"{url}/sample", params={"variant": "near"}, headers=HEADERS, timeout=120)
+        expect(response.ok, f"Evaluator could not produce a sample: HTTP {response.status_code}")
+        payload = response.content
+        submission_id = hashlib.sha256(payload).hexdigest()
         print(f"   submission id {submission_id}", flush=True)
 
         with SorobanServer(testnet.RPC) as server:
