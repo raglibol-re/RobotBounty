@@ -1,0 +1,5 @@
+# Evaluator and E2E demo only (no recording or teleoperation).
+mujoco==3.17.0
+stellar-sdk==17.0.1
+requests
+huggingface_hub
