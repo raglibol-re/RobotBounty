@@ -2,3 +2,6 @@ target/
 .stellar/
 test_snapshots/
 MUJOCO_LOG.TXT
+.vercel/
+.env
+.env.local

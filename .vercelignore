@@ -1,0 +1,14 @@
+# Deploy from a clean tree: no local secrets, builds, virtualenvs or downloaded models.
+.env
+**/.env
+**/.env.local
+target/
+**/node_modules/
+**/dist/
+**/.venv/
+**/__pycache__/
+robotics/.assets/
+robotics/.calibration/
+robotics/recordings/
+.stellar/
+web/api/_lib/

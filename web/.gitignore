@@ -5,3 +5,4 @@ dist/
 .vercel/
 __pycache__/
 *.tsbuildinfo
+api/_lib/

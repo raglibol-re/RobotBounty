@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "node scripts/bundle-evaluator.mjs && npm run build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/*.py": {
+      "includeFiles": "api/_lib/**",
+      "maxDuration": 60,
+      "memory": 1024
+    }
+  },
+  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
+}
