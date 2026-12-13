@@ -140,3 +140,16 @@ The script exits non-zero with a clear message at any failed step. It runs once 
 - The UI amounts use 7 decimals (Stellar asset contracts).
 - Bounties created with custom terms can be created and funded, but the hosted evaluator will reject submissions to them. The UI says so up front.
 - No contract changes. The proposal for a later version is a `bounty_count()` getter so the UI does not have to scan ids.
+
+## Changes during implementation
+- **Replay differs across platforms.** A demonstration generated on Windows was rejected by the
+  evaluator on Vercel (Linux): "Observation disagrees with replay at frame 73". The same scripted
+  sample hashes differently on the two platforms. The evaluator API therefore gained
+  `GET /sample`, which generates examples on the evaluator's own machine. The web app links to
+  it, and the E2E script uses it. The script no longer needs MuJoCo locally. The D2 replay check
+  itself is unchanged. Whether its tolerance or approach should change is for the D2 owner.
+- **Vercel bundling.** Vercel only packages files inside `web/`. `web/scripts/bundle-evaluator.mjs`
+  copies the robotics package and downloads the pinned SO-101 model into `web/api/_lib` during
+  the build. A `..` include path is rejected by Vercel.
+- **Preview protection.** Preview deployments sit behind Vercel authentication. The E2E script
+  accepts `VERCEL_PROTECTION_BYPASS` to run against them.
