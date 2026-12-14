@@ -1,4 +1,13 @@
-# RobotBounty
+<h1 align="center">
+  <img src="docs/logo.png" alt="RobotBounty" width="480">
+</h1>
+
+<p align="center">
+  <b>Bounties for robot training data, paid in USDC on Stellar.</b><br>
+  <a href="https://robotbounty.vercel.app">Live demo</a> ·
+  <a href="docs/evidence/d3-run.md">Testnet run</a> ·
+  <a href="docs/evaluator-api.md">Evaluator API</a>
+</p>
 
 ## Live demo
 
@@ -182,6 +191,19 @@ Set these variables for Production and Preview, for example with `vercel env add
 
 To use an evaluator hosted elsewhere, set `VITE_EVALUATOR_URL` to its base URL and allow the
 web app's domain in that evaluator's `ALLOWED_ORIGINS`.
+
+## Logo and colours
+
+The source logo is [`docs/RobotBounty_Logo.jpeg`](docs/RobotBounty_Logo.jpeg). The web app
+uses a cropped, transparent copy (`web/public/logo.png`) in the header, and the gripper with the
+diamond as favicon and app icon (`web/public/favicon.ico`, `icon-192.png`, `icon-512.png`,
+`apple-touch-icon.png`). Its stylesheet takes the colours from the logo:
+
+| Name | Value | Used for |
+|---|---|---|
+| Navy | `#0b1324` | Text, headings, active tab |
+| Blue | `#0443f6` | Buttons, links, header line |
+| Light blue | `#b1dcfd` | Focus rings, info borders |
 
 ## Contract reference
 
