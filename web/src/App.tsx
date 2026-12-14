@@ -12,7 +12,8 @@ export function App() {
       <BrowserRouter>
         <header>
           <Link to="/" className="brand">
-            RobotBounty <span className="badge">testnet</span>
+            <img src="/logo.png" alt="RobotBounty" height={32} />
+            <span className="badge">testnet</span>
           </Link>
           <nav>
             <NavLink to="/" end>
