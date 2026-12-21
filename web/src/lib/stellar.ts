@@ -121,8 +121,14 @@ export async function tokenBalance(token: string, holder: string): Promise<bigin
 
 // Bounty ids are sequential from 0. The contract does not expose a count, so the list
 // is found by reading ids in batches until one does not exist.
-export async function listBounties(batch = 10): Promise<{ id: bigint; bounty?: Bounty; note?: string }[]> {
-  const found: { id: bigint; bounty?: Bounty; note?: string }[] = [];
+export interface BountyEntry {
+  id: bigint;
+  bounty?: Bounty;
+  note?: string;
+}
+
+export async function listBounties(batch = 10): Promise<BountyEntry[]> {
+  const found: BountyEntry[] = [];
   for (let start = 0n; ; start += BigInt(batch)) {
     const ids = Array.from({ length: batch }, (_, i) => start + BigInt(i));
     const results = await Promise.all(
@@ -132,6 +138,7 @@ export async function listBounties(batch = 10): Promise<{ id: bigint; bounty?: B
         } catch (error) {
           const raw = error instanceof ContractCallError ? error.raw : String(error);
           if (/#4\)/.test(raw)) return null;
+          if (!(error instanceof ContractCallError)) throw error;
           return { id, note: error instanceof Error ? error.message : String(error) };
         }
       }),

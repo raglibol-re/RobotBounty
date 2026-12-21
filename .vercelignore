@@ -12,3 +12,5 @@ robotics/.calibration/
 robotics/recordings/
 .stellar/
 web/api/_lib/
+
+.local-media/

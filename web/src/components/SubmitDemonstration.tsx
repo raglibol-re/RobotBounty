@@ -1,38 +1,56 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { config, txUrl } from "../config";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { txUrl } from "../config";
 import { checkSize, submissionId } from "../lib/submission";
 import { submitDemonstration, type SubmissionResult } from "../lib/evaluator";
+import { amount, listingState } from "../lib/marketplace";
 import type { Bounty } from "../lib/stellar";
 import { useWallet } from "../lib/wallet";
 
-export function SubmitDemonstration({ id, bounty, onPaid }: { id: bigint; bounty: Bounty; onPaid: () => void }) {
+export function SubmitDemonstration({ id, bounty, onPaid, mismatch }: { mismatch: boolean; id: bigint; bounty: Bounty; onPaid: () => void }) {
   const wallet = useWallet();
   const [file, setFile] = useState<File>();
   const [hash, setHash] = useState<string>();
   const [problem, setProblem] = useState<string | null>(null);
   const [contributor, setContributor] = useState("");
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [result, setResult] = useState<SubmissionResult>();
   const [error, setError] = useState<string>();
+  const requestInFlight = useRef(false);
+  const selection = useRef(0);
 
+  const open = listingState(bounty) === "open";
   useEffect(() => {
     if (wallet.address) setContributor((current) => current || wallet.address!);
   }, [wallet.address]);
 
   async function choose(selected?: File) {
+    if (requestInFlight.current) return;
+    const version = ++selection.current;
     setFile(selected);
     setHash(undefined);
+    setProblem(null);
     setResult(undefined);
     setError(undefined);
     if (!selected) return;
-    const sizeProblem = checkSize(selected.size);
-    setProblem(sizeProblem);
-    if (!sizeProblem) setHash(await submissionId(new Uint8Array(await selected.arrayBuffer())));
+
+    const validation = !/\.json$/i.test(selected.name) ? "Choose a canonical JSON demonstration file (.json)." : checkSize(selected.size);
+    if (validation) {
+      setProblem(validation);
+      return;
+    }
+    try {
+      const digest = await submissionId(new Uint8Array(await selected.arrayBuffer()));
+      if (version === selection.current) setHash(digest);
+    } catch {
+      if (version === selection.current) setProblem("The file could not be read. Choose it again.");
+    }
   }
 
   async function upload(event: FormEvent) {
     event.preventDefault();
-    if (!file || problem) return;
+    if (!file || !hash || problem || mismatch || !contributor.trim() || requestInFlight.current || listingState(bounty) !== "open") return;
+    requestInFlight.current = true;
     setBusy(true);
     setError(undefined);
     setResult(undefined);
@@ -43,69 +61,70 @@ export function SubmitDemonstration({ id, bounty, onPaid }: { id: bigint; bounty
         onPaid();
         wallet.refresh();
       }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
+      requestInFlight.current = false;
       setBusy(false);
     }
   }
 
-  const full = bounty.funded - bounty.paid < bounty.reward;
+  if (!open && !busy && !result && !error) return null;
+
   return (
-    <div className="panel">
-      <h2>Submit a demonstration</h2>
-      <p className="muted">
-        The file goes to the evaluator, not to the contract. If the evaluator accepts it, it pays the reward to the
-        contributor address in the same step.
-      </p>
-      <p>
-        No demonstration at hand? Download a scripted example from the evaluator:{" "}
-        <a href={`${config.evaluatorUrl}/sample?variant=near`}>near layout</a> or{" "}
-        <a href={`${config.evaluatorUrl}/sample?variant=far`}>far layout</a>. Each example can be paid once per
-        bounty.
-      </p>
-      {full && <p className="notice">This bounty has no funded budget left for another reward right now.</p>}
-      <form onSubmit={upload}>
-        <label>
-          Demonstration file (canonical submission JSON, at most 1 MB)
-          <input type="file" accept=".json,application/json" onChange={(e) => choose(e.target.files?.[0])} />
-        </label>
-        {problem && <p className="notice error">{problem}</p>}
-        {hash && (
-          <p>
-            Submission ID (SHA-256, computed in your browser): <code>{hash}</code>
-          </p>
-        )}
-        <label>
-          Pay to (contributor address, needs a trustline for the bounty token)
-          <input value={contributor} onChange={(e) => setContributor(e.target.value)} placeholder="G…" required />
-        </label>
-        <button type="submit" disabled={!hash || busy || !contributor.trim()}>
-          {busy ? "Evaluating…" : "Upload to evaluator"}
-        </button>
-      </form>
-      {busy && <p className="notice pending">The evaluator is replaying the demonstration and paying it. This takes a few seconds.</p>}
-      {error && <p className="notice error">{error}</p>}
-      {result && <SubmissionAnswer result={result} />}
+    <div className="panel panel-section" id="upload-demonstration">
+      <h2>Upload demonstration</h2>
+      <p className="muted">Upload the original JSON file. The evaluator replays it and releases the reward to the Stellar address you enter if it passes.</p>
+      {mismatch ? <p className="notice">This bounty names a different evaluator or task definition. Ask the requester where to submit the demonstration.</p> : open && (
+        <form onSubmit={upload}>
+          <label className={`dropzone ${dragging ? "dragging" : ""}`}
+            onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              if (busy) return;
+              if (event.dataTransfer.files.length > 1) {
+                void choose();
+                setProblem("Choose one demonstration file at a time.");
+              } else void choose(event.dataTransfer.files[0]);
+            }}>
+            <span className="upload-symbol" aria-hidden="true">↑</span>
+            <span><strong>{file ? file.name : "Choose a file or drag it here"}</strong><small>{file ? `${(file.size / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} KB · JSON` : "Canonical JSON · Up to 1 MB"}</small></span>
+            <input className="sr-only" type="file" accept=".json,application/json" disabled={busy}
+              onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = ""; }} />
+          </label>
+          {problem && <p className="notice error" role="alert">{problem}</p>}
+          {hash && <details className="disclosure"><summary>Submission ID</summary><div className="disclosure-content"><code>{hash}</code></div></details>}
+          <label>Stellar payout address
+            <input value={contributor} onChange={(event) => setContributor(event.target.value)} placeholder="G…" required disabled={busy} />
+            <small>The address needs a trustline for this bounty’s test currency.</small>
+          </label>
+          <button type="submit" className="primary" disabled={!hash || busy || !contributor.trim() || result?.status === "accepted" || result?.status === "duplicate"}>
+            {busy ? "Evaluating…" : "Upload to evaluator"}
+          </button>
+        </form>
+      )}
+      {busy && <div className="notice pending" role="status"><strong>Evaluation in progress</strong><p>A reward is sent only if the demonstration passes. Waiting for the evaluator and any payout confirmation.</p></div>}
+      {error && <div className="notice error" role="alert"><strong>Payment requires attention</strong><p>{error}</p><a href="#check-payout">Check the submission ID before retrying ↓</a></div>}
+      {result && <SubmissionAnswer result={result} bounty={bounty} />}
     </div>
   );
 }
 
-function SubmissionAnswer({ result }: { result: SubmissionResult }) {
-  if (result.status === "accepted")
+function SubmissionAnswer({ result, bounty }: { result: SubmissionResult; bounty: Bounty }) {
+  if (result.status === "accepted") {
     return (
-      <p className="notice success">
-        Accepted and paid.{" "}
-        {result.tx_hash && (
-          <a href={txUrl(result.tx_hash)} target="_blank" rel="noreferrer">
-            View the payout on stellar.expert
-          </a>
-        )}
-      </p>
+      <div className={`notice ${result.tx_hash ? "success" : "pending"}`} role="status">
+        <strong>Demonstration accepted</strong>
+        {result.tx_hash ? <p>Payment confirmed · {amount(bounty.reward, bounty)} on Testnet. <a href={txUrl(result.tx_hash)} target="_blank" rel="noreferrer">View payout receipt ↗</a></p> : <p>Payment pending confirmation. Check the submission ID for a payout record.</p>}
+      </div>
     );
+  }
   return (
-    <p className="notice error">
-      {result.status === "duplicate" ? "Duplicate" : "Rejected"}: {result.reason}
-    </p>
+    <div className="notice error" role="status">
+      <strong>{result.status === "duplicate" ? "Duplicate submission · No new payment" : "Demonstration rejected"}</strong>
+      {result.reason && <p>{result.reason}</p>}
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { txUrl } from "../config";
 
 export type TxState =
@@ -9,8 +9,11 @@ export type TxState =
 
 export function useTx() {
   const [state, setState] = useState<TxState>({ status: "idle" });
+  const running = useRef(false);
   const run = useCallback(
     async <T,>(label: string, action: () => Promise<T & { hash?: string }>, done?: (value: T) => string) => {
+      if (running.current) return;
+      running.current = true;
       setState({ status: "pending", label });
       try {
         const value = await action();
@@ -19,6 +22,8 @@ export function useTx() {
       } catch (error) {
         setState({ status: "error", message: error instanceof Error ? error.message : String(error) });
         return undefined;
+      } finally {
+        running.current = false;
       }
     },
     [],
@@ -29,10 +34,10 @@ export function useTx() {
 export function TxStatus({ state }: { state: TxState }) {
   if (state.status === "idle") return null;
   if (state.status === "pending")
-    return <p className="notice pending">{state.label}: waiting for signature and confirmation…</p>;
-  if (state.status === "error") return <p className="notice error">{state.message}</p>;
+    return <p className="notice pending" role="status">{state.label}: waiting for signature and confirmation…</p>;
+  if (state.status === "error") return <p className="notice error" role="alert">{state.message}</p>;
   return (
-    <p className="notice success">
+    <p className="notice success" role="status">
       {state.label}: confirmed.{" "}
       {state.hash && (
         <a href={txUrl(state.hash)} target="_blank" rel="noreferrer">

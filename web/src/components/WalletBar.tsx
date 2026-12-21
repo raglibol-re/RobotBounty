@@ -9,8 +9,7 @@ export function WalletBar() {
     return (
       <div className="wallet">
         <span>
-          Install the <a href="https://www.freighter.app/" target="_blank" rel="noreferrer">Freighter</a> browser
-          wallet to use RobotBounty.
+          <a className="button secondary" href="https://www.freighter.app/" target="_blank" rel="noreferrer">Get Freighter ↗</a>
         </span>
       </div>
     );
@@ -18,7 +17,7 @@ export function WalletBar() {
   if (!wallet.address) {
     return (
       <div className="wallet">
-        <button onClick={wallet.connect}>Connect Freighter</button>
+        <button type="button" onClick={wallet.connect}>Connect Freighter</button>
         {wallet.error && <span className="error-text">{wallet.error}</span>}
       </div>
     );
@@ -38,7 +37,7 @@ export function WalletBar() {
             ? `${fromStroops(wallet.usdc)} USDC`
             : "…"}
       </span>
-      <button className="link" onClick={wallet.refresh}>
+      <button type="button" className="link" onClick={wallet.refresh}>
         Refresh
       </button>
     </div>

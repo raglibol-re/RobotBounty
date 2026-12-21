@@ -1,95 +1,92 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { listBounties, type Bounty } from "../lib/stellar";
-import { bountyState, remaining, tokenLabel } from "../lib/bounty";
-import { config } from "../config";
-import { formatDate, fromStroops } from "../lib/format";
+import { Link, useSearchParams } from "react-router-dom";
+import { EggExample } from "../components/EggExample";
+import { showEggExample } from "../demo/egg";
+import { BountyCard } from "../components/BountyCard";
+import { WalletBar, WalletWarnings } from "../components/WalletBar";
+import { selectBounties, type Filter, type Sort } from "../lib/marketplace";
+import { useBounties } from "../lib/useBounties";
 import { useWallet } from "../lib/wallet";
-import { TaskText } from "../components/TaskText";
 
-type Filter = "open" | "mine" | "all";
-
-export function BountyList() {
+export function BountyList({ personal = false }: { personal?: boolean }) {
   const { address } = useWallet();
-  const [entries, setEntries] = useState<{ id: bigint; bounty?: Bounty; note?: string }[]>();
-  const [error, setError] = useState<string>();
-  const [filter, setFilter] = useState<Filter>("open");
+  const { entries, error, retry, stackHash } = useBounties();
+  const [params, setParams] = useSearchParams();
+  const view = params.get("filter");
+  const filter: Filter = personal ? "mine" : view === "mine" || view === "all" ? view : "open";
+  const query = params.get("q") ?? "";
+  const order = params.get("sort");
+  const sort: Sort = order === "deadline" || order === "reward" ? order : "newest";
+  const needsWallet = filter === "mine" && !address;
+  const shown = selectBounties(entries ?? [], { filter, search: query, sort, address, stackHash });
+  const partial = entries?.some((entry) => !entry.bounty);
 
-  useEffect(() => {
-    listBounties()
-      .then(setEntries)
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, []);
-
-  const shown = (entries ?? [])
-    .filter(({ bounty }) => {
-      if (filter === "all") return true;
-      if (!bounty) return false;
-      if (filter === "mine") return bounty.requester === address;
-      return bountyState(bounty) === "open" && remaining(bounty) >= bounty.reward;
-    })
-    .reverse();
+  function change(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  }
 
   return (
-    <section>
-      <h1>Bounties</h1>
-      <p className="muted">
-        Robotics teams fund bounties for demonstration data. Contributors upload a demonstration, the evaluator
-        checks it, and each accepted submission is paid once in USDC.
-      </p>
-      <div className="tabs">
-        <button className={filter === "open" ? "active" : ""} onClick={() => setFilter("open")}>
-          Open for submissions
-        </button>
-        <button className={filter === "mine" ? "active" : ""} onClick={() => setFilter("mine")} disabled={!address}>
-          Created by me
-        </button>
-        <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>
-          All
-        </button>
+    <section className="wrap page">
+      <div className="page-heading heading-action">
+        <div>
+          <h1>{personal ? "My bounties" : "Marketplace"}</h1>
+          <p className="lead">{personal ? "Find the requests you published and manage funding, activity, and eligible refunds." : "Find a task you can demonstrate. Upload a recording that passes the published checks to earn the reward."}</p>
+        </div>
+        <Link className="button primary" to="/create">Create a bounty ↗</Link>
       </div>
-      {error && <p className="notice error">Could not load bounties: {error}</p>}
-      {!entries && !error && <p>Loading bounties from the contract…</p>}
-      {entries && shown.length === 0 && <p>No bounties match this filter.</p>}
-      {shown.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Task</th>
-              <th>Reward</th>
-              <th>Remaining</th>
-              <th>Deadline</th>
-              <th>State</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map(({ id, bounty, note }) => (
-              <tr key={id.toString()}>
-                <td>
-                  <Link to={`/bounty/${id}`}>#{id.toString()}</Link>
-                </td>
-                {bounty ? (
-                  <>
-                    <td>
-                      <TaskText termsHash={bounty.terms_hash} />
-                    </td>
-                    <td>{fromStroops(bounty.reward)} {tokenLabel(bounty.token, config.usdcContract)}</td>
-                    <td>{fromStroops(remaining(bounty))} {tokenLabel(bounty.token, config.usdcContract)}</td>
-                    <td>{formatDate(bounty.deadline)}</td>
-                    <td>
-                      <span className={`state ${bountyState(bounty)}`}>{bountyState(bounty)}</span>
-                    </td>
-                  </>
-                ) : (
-                  <td colSpan={5} className="muted">
-                    {note}
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+
+      {showEggExample(filter, query) && <EggExample />}
+      {filter === "mine" && <WalletWarnings />}
+      <div className="market-controls">
+        {!personal && <div className="tabs" role="group" aria-label="Bounty visibility">
+          <button type="button" aria-pressed={filter === "open"} onClick={() => change("filter", "")}>Open for submissions</button>
+          <button type="button" aria-pressed={filter === "mine"} onClick={() => change("filter", "mine")}>Created by me</button>
+          <button type="button" aria-pressed={filter === "all"} onClick={() => change("filter", "all")}>All</button>
+        </div>}
+        <div className="market-fields">
+          <label><span className="sr-only">Search bounties</span><input type="search" value={query} onChange={(event) => change("q", event.target.value)} placeholder="Search bounties" /></label>
+          <label><span className="sr-only">Sort bounties</span><select value={sort} onChange={(event) => change("sort", event.target.value === "newest" ? "" : event.target.value)}>
+            <option value="newest">Newest first</option>
+            <option value="deadline">Earliest deadline</option>
+            <option value="reward">Highest reward</option>
+          </select></label>
+        </div>
+      </div>
+
+      {needsWallet ? (
+        <div className="empty-band">
+          <div><h2>Connect to see your bounties</h2><p>RobotBounty uses your Freighter address to find the requests you created.</p></div>
+          <WalletBar />
+        </div>
+      ) : error ? (
+        <div className="empty-band" role="alert">
+          <div><h2>Bounties could not be loaded</h2><p>{error}</p></div>
+          <button className="secondary" type="button" onClick={retry}>Try again</button>
+        </div>
+      ) : !entries ? (
+        <div className="empty-band" role="status"><div><h2>Loading bounties…</h2><p>Reading requests from Stellar Testnet.</p></div></div>
+      ) : (
+        <>
+          {partial && <p className="notice">Some bounty records are unavailable. The All filter includes links to those records.</p>}
+          <div className="results-label" aria-live="polite">{shown.length} {shown.length === 1 ? "bounty" : "bounties"}</div>
+          {shown.length ? (
+            <div className="bounty-grid">{shown.map((entry) => <BountyCard key={entry.id.toString()} entry={entry} stackHash={stackHash} />)}</div>
+          ) : (
+            <div className="empty-band">
+              <div>
+                <h2>{entries.length === 0 ? "No bounties yet" : "No bounties match this view"}</h2>
+                <p>{entries.length === 0 ? "Publish the first request for a demonstration." : filter === "open" && !query ? "There are no funded requests currently open for another paid submission. You can still browse previous requests." : "Try a different search or open the full marketplace."}</p>
+              </div>
+              {entries.length === 0
+                ? <Link className="text-link" to="/create">Create a bounty →</Link>
+                : personal
+                  ? <Link className="text-link" to="/marketplace?filter=all">See all bounties →</Link>
+                  : <button className="secondary" onClick={() => setParams({ filter: "all" }, { replace: true })}>Show all bounties</button>}
+            </div>
+          )}
+        </>
       )}
     </section>
   );
