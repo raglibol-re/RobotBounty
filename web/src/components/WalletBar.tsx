@@ -1,46 +1,46 @@
+import { useState } from "react";
 import { useWallet } from "../lib/wallet";
 import { fromStroops, short } from "../lib/format";
 import { accountUrl } from "../config";
+import { WalletPicker } from "./WalletPicker";
 
 export function WalletBar() {
   const wallet = useWallet();
+  const [picking, setPicking] = useState(false);
 
-  if (wallet.installed === false) {
-    return (
-      <div className="wallet">
-        <span>
-          Install the <a href="https://www.freighter.app/" target="_blank" rel="noreferrer">Freighter</a> browser
-          wallet to use RobotBounty.
-        </span>
-      </div>
-    );
-  }
-  if (!wallet.address) {
-    return (
-      <div className="wallet">
-        <button onClick={wallet.connect}>Connect Freighter</button>
-        {wallet.error && <span className="error-text">{wallet.error}</span>}
-      </div>
-    );
-  }
+  // The picker keeps one place in the tree, so it is not remounted when the account appears.
   return (
     <div className="wallet">
-      <a href={accountUrl(wallet.address)} target="_blank" rel="noreferrer" title={wallet.address}>
-        {short(wallet.address)}
-      </a>
-      <span>
-        {wallet.xlm === "no-account" ? "Not funded" : wallet.xlm !== undefined ? `${fromStroops(wallet.xlm)} XLM` : "…"}
-      </span>
-      <span>
-        {wallet.usdc === "no-trustline"
-          ? "No USDC trustline"
-          : wallet.usdc !== undefined
-            ? `${fromStroops(wallet.usdc)} USDC`
-            : "…"}
-      </span>
-      <button className="link" onClick={wallet.refresh}>
-        Refresh
-      </button>
+      {wallet.address ? (
+        <>
+          <span className="muted">{wallet.walletName}</span>
+          <a href={accountUrl(wallet.address)} target="_blank" rel="noreferrer" title={wallet.address}>
+            {short(wallet.address)}
+          </a>
+          <span>
+            {wallet.xlm === "no-account" ? "Not funded" : wallet.xlm !== undefined ? `${fromStroops(wallet.xlm)} XLM` : "…"}
+          </span>
+          <span>
+            {wallet.usdc === "no-trustline"
+              ? "No USDC trustline"
+              : wallet.usdc !== undefined
+                ? `${fromStroops(wallet.usdc)} USDC`
+                : "…"}
+          </span>
+          <button className="link" onClick={wallet.refresh}>
+            Refresh
+          </button>
+          <button className="link" onClick={() => setPicking(true)}>
+            Change
+          </button>
+          <button className="link" onClick={wallet.disconnect}>
+            Disconnect
+          </button>
+        </>
+      ) : (
+        <button onClick={() => setPicking(true)}>Connect wallet</button>
+      )}
+      {picking && <WalletPicker onClose={() => setPicking(false)} />}
     </div>
   );
 }
@@ -51,7 +51,8 @@ export function WalletWarnings() {
     <>
       {wallet.wrongNetwork && (
         <p className="notice error">
-          Freighter is not on testnet. Switch the network in Freighter to Testnet. RobotBounty only runs on testnet.
+          {wallet.walletName} is not on testnet. Switch its network to Testnet and press Refresh. RobotBounty only runs on
+          testnet.
         </p>
       )}
       {wallet.address && wallet.xlm === "no-account" && (

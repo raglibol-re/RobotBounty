@@ -29,7 +29,7 @@ const RAISES: Record<Method, number[]> = {
 // Error codes of the Stellar Asset Contract (the USDC token).
 const TOKEN: Record<number, string> = {
   10: "The USDC balance is too low for this transaction.",
-  13: "The account has no USDC trustline. Add one in Freighter first.",
+  13: "The account has no USDC trustline. Add one in your wallet first.",
   6: "The account does not exist on testnet. Fund it with Friendbot first.",
 };
 
@@ -54,7 +54,9 @@ export function friendlyError(error: unknown, method: Method): string {
   }
   if (/Error\(Auth|require_auth|InvalidAction/i.test(text))
     return "This wallet is not allowed to do that. Only the bounty's requester can fund or refund it.";
-  if (/declined|rejected by the user|user rejected/i.test(text)) return "You declined the request in Freighter.";
+  if (/declined|rejected by the user|user rejected/i.test(text)) return "You declined the request in your wallet.";
+  if (/txBad_?Auth/i.test(text))
+    return "The wallet signed with a different account or network. Select the connected account on testnet, or connect again.";
   if (/account not found|Account not found/i.test(text))
     return "This account does not exist on testnet yet. Fund it with Friendbot first.";
   if (/Failed to fetch|NetworkError|ECONN/i.test(text)) return "Could not reach the Stellar RPC server. Try again.";

@@ -100,7 +100,7 @@ export function CreateBounty() {
         You fund the bounty in a second step. Funds stay in the contract until the evaluator pays accepted
         submissions. After the deadline you can take back whatever was not paid out.
       </p>
-      {!wallet.address && <p className="notice">Connect Freighter to create a bounty.</p>}
+      {!wallet.address && <p className="notice">Connect a wallet to create a bounty.</p>}
       <form onSubmit={submit}>
         <fieldset>
           <legend>Terms</legend>

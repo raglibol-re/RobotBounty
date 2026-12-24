@@ -9,10 +9,10 @@ import {
   xdr,
   Account,
 } from "@stellar/stellar-sdk";
-import { signTransaction } from "@stellar/freighter-api";
 import { Client, type Bounty } from "../../packages/bounty/src/index";
 import { config } from "../config";
 import { friendlyError, type Method } from "./errors";
+import { signWithWallet } from "./wallets";
 
 export type { Bounty };
 
@@ -27,14 +27,7 @@ export function bountyClient(publicKey?: string) {
     networkPassphrase: config.networkPassphrase,
     rpcUrl: config.rpcUrl,
     publicKey,
-    signTransaction: async (txXdr, opts) => {
-      const signed = await signTransaction(txXdr, {
-        networkPassphrase: config.networkPassphrase,
-        address: opts?.address ?? publicKey,
-      });
-      if (signed.error) throw new Error(signed.error.message ?? "Freighter could not sign.");
-      return { signedTxXdr: signed.signedTxXdr, signerAddress: signed.signerAddress };
-    },
+    signTransaction: (txXdr, opts) => signWithWallet(txXdr, opts?.address ?? publicKey),
   });
 }
 
@@ -70,7 +63,7 @@ export interface Sent<T> {
   result: T;
 }
 
-// State-changing call: simulate, show errors before Freighter opens, then sign and send.
+// State-changing call: simulate, show errors before the wallet opens, then sign and send.
 export async function write<T>(method: Method, build: () => Promise<unknown>): Promise<Sent<T>> {
   let tx: Assembled<T>;
   try {

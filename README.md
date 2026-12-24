@@ -11,7 +11,7 @@
 
 ## Live demo
 
-**https://robotbounty.vercel.app** (Stellar testnet, needs the [Freighter](https://www.freighter.app/) wallet)
+**https://robotbounty.vercel.app** (Stellar testnet, needs a [Stellar wallet](#supported-wallets))
 
 A [recorded end-to-end run](docs/evidence/d3-run.md) links every transaction on stellar.expert.
 
@@ -28,7 +28,7 @@ off-chain; Stellar is the settlement layer.
 flowchart LR
     R[Requester<br/>robotics team] -->|create, fund, refund| W[Web app]
     C[Contributor] -->|upload demonstration| W
-    W -->|signed with Freighter| K[(Bounty contract<br/>Soroban, testnet)]
+    W -->|signed with the wallet| K[(Bounty contract<br/>Soroban, testnet)]
     W -->|file, bounty id, payout address| E[Evaluator<br/>MuJoCo replay]
     E -->|release: pay accepted submission| K
     K -->|USDC| C
@@ -50,7 +50,7 @@ Evidence for each deliverable: [D1](docs/evidence/d1.md), [D2](docs/evidence/d2.
 | [Stellar CLI](https://developers.stellar.org/docs/tools/cli/stellar-cli) | 28 or newer | Deploying the contract, generating bindings |
 | [Node.js](https://nodejs.org/) | 24 | Web app |
 | [Python](https://www.python.org/) | 3.12 | Evaluator and end-to-end demo |
-| [Freighter](https://www.freighter.app/) | current browser extension, set to **Testnet** | Using the web app |
+| A [Stellar wallet](#supported-wallets) | current version, set to **Testnet** | Using the web app |
 
 Everything runs on Stellar testnet. No real money is involved.
 
@@ -123,15 +123,32 @@ writes every stellar.expert link to [`docs/evidence/d3-run.md`](docs/evidence/d3
 run uses new accounts and a new bounty, so it can be repeated. Point it at a deployed evaluator
 with `EVALUATOR_URL=https://<host>/api`. The script needs only `stellar-sdk` and `requests`.
 
+## Supported wallets
+
+**Connect wallet** offers these wallets. Extensions that are not installed show an install link.
+
+| Wallet | Runs as |
+|---|---|
+| [Varial](https://varialwallet.com/) (formerly Freighter) | browser extension |
+| [xBull](https://xbull.app/) | extension or web wallet |
+| [Albedo](https://albedo.link/) | web wallet, nothing to install |
+| [Rabet](https://rabet.io/) | browser extension |
+| [Hana](https://hanawallet.io/) | browser extension |
+
+The list lives in [`web/src/lib/wallets.ts`](web/src/lib/wallets.ts) and uses the modules of
+[Stellar Wallets Kit](https://github.com/Creit-Tech/Stellar-Wallets-Kit). MetaMask and LOBSTR are
+left out because their modules cannot sign for a chosen testnet. WalletConnect is
+[planned](docs/walletconnect.md).
+
 ## Get test USDC
 
 The web app uses Circle's testnet USDC
 (`USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`, contract
 `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`).
 
-1. In Freighter, switch the network to **Testnet** and fund the account with Friendbot (the web
+1. In your wallet, switch the network to **Testnet** and fund the account with Friendbot (the web
    app shows a link when the account does not exist yet).
-2. Add the trustline: in Freighter open **Manage assets → Add an asset**, search for `USDC` and
+2. Add the trustline: in your wallet (in Varial under **Manage assets → Add an asset**), search for `USDC` and
    pick the asset issued by `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`.
 3. Get test USDC at [faucet.circle.com](https://faucet.circle.com/): choose **Stellar Testnet**
    and paste your address.
@@ -142,12 +159,13 @@ Contributors need the trustline too, otherwise the payout to them fails.
 
 As the requester:
 
-1. Open the web app and press **Connect Freighter**. The header shows your address and your XLM
-   and USDC balance. A warning appears if Freighter is not on testnet or the trustline is missing.
+1. Open the web app and press **Connect wallet** and pick yours. The header shows your address and your XLM
+   and USDC balance. A warning appears if the trustline is missing or, where the wallet reports
+   its network, if it is not on testnet.
 2. Open **Create bounty**. Keep the **SO-101 stacking v1** terms (the task the hosted evaluator
    verifies) and note the terms hash shown below them. Enter a reward (for example 1 USDC), a
    budget (for example 3 USDC) and a deadline. The evaluator address is already filled in.
-3. Press **Create bounty** and confirm in Freighter. The page links the transaction and opens
+3. Press **Create bounty** and confirm in your wallet. The page links the transaction and opens
    the new bounty.
 4. In the **Requester** panel, press **Fund** and confirm. Funded, paid out and remaining amounts
    update from the contract.

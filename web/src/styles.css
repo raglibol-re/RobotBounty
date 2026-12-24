@@ -42,7 +42,24 @@ nav { display: flex; gap: 1.25rem; }
 nav a { text-decoration: none; color: var(--navy-soft); font-weight: 600; padding: 0.25rem 0; border-bottom: 2px solid transparent; }
 nav a:hover { color: var(--blue); }
 nav a.active { color: var(--blue); border-bottom-color: var(--blue); }
-.wallet { margin-left: auto; display: flex; gap: 0.75rem; align-items: center; font-size: 0.9rem; }
+.wallet { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; font-size: 0.9rem; }
+
+.picker {
+  width: min(24rem, calc(100vw - 2rem)); box-sizing: border-box; padding: 1.25rem;
+  color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.picker::backdrop { background: rgba(11, 19, 36, 0.5); }
+.picker-head { display: flex; justify-content: space-between; align-items: baseline; }
+.picker ul { list-style: none; margin: 0.5rem 0 1rem; padding: 0; display: grid; gap: 0.5rem; }
+.picker li > * {
+  display: flex; align-items: center; gap: 0.75rem; width: 100%; box-sizing: border-box; padding: 0.6rem 0.75rem;
+  background: var(--surface); color: var(--navy); font-weight: 600; text-align: left; text-decoration: none;
+  border: 1px solid var(--border-strong); border-radius: 8px;
+}
+.picker li > *:hover, .picker li button:hover:not(:disabled) { background: var(--blue-tint); color: var(--navy); border-color: var(--blue); }
+.picker li img { border-radius: 6px; }
+.picker li small { margin-left: auto; color: var(--muted); }
+.picker p { margin: 0; }
 
 main { max-width: 960px; margin: 0 auto; padding: 1.5rem; }
 footer { max-width: 960px; margin: 0 auto; padding: 1rem 1.5rem 2rem; font-size: 0.8rem; color: var(--muted); word-break: break-all; }

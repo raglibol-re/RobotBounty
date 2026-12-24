@@ -10,5 +10,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // These import CommonJS packages by name, which plain Node refuses.
+    server: { deps: { inline: [/@creit\.tech/, /@stellar\/freighter-api/, /@albedo-link/] } },
   },
 });

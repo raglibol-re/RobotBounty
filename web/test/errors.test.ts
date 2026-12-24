@@ -22,7 +22,7 @@ describe("error mapping", () => {
 
   it("explains missing authorization and wallet refusals", () => {
     expect(friendlyError("HostError: Error(Auth, InvalidAction)", "refund")).toMatch(/not allowed/);
-    expect(friendlyError(new Error("User declined access"), "fund")).toBe("You declined the request in Freighter.");
+    expect(friendlyError(new Error("User declined access"), "fund")).toBe("You declined the request in your wallet.");
   });
 
   it("extracts the code and falls back to the raw text", () => {
