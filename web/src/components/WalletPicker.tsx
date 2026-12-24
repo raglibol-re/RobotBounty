@@ -45,7 +45,7 @@ export function WalletPicker({ onClose }: { onClose: () => void }) {
     <dialog ref={dialog} className="picker" aria-labelledby="picker-title" onCancel={onClose}>
       <div className="picker-head">
         <h2 id="picker-title">Connect a wallet</h2>
-        <button className="link" onClick={onClose}>
+        <button type="button" className="link" onClick={onClose}>
           Close
         </button>
       </div>
@@ -61,7 +61,7 @@ export function WalletPicker({ onClose }: { onClose: () => void }) {
           return (
             <li key={option.id}>
               {option.available ? (
-                <button onClick={() => choose(option)}>
+                <button type="button" onClick={() => choose(option)}>
                   {content}
                   {waitingFor?.id === option.id && <small>Waiting…</small>}
                 </button>

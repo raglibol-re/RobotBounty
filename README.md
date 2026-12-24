@@ -159,7 +159,7 @@ Contributors need the trustline too, otherwise the payout to them fails.
 
 As the requester:
 
-1. Open the web app and press **Connect wallet** and pick yours. The header shows your address and your XLM
+1. Open **My bounties**, press **Connect wallet** and pick yours. **Create bounty** then shows your address and your XLM
    and USDC balance. A warning appears if the trustline is missing or, where the wallet reports
    its network, if it is not on testnet.
 2. Open **Create bounty**. Keep the **SO-101 stacking v1** terms (the task the hosted evaluator

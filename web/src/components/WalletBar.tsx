@@ -27,18 +27,18 @@ export function WalletBar() {
                 ? `${fromStroops(wallet.usdc)} USDC`
                 : "…"}
           </span>
-          <button className="link" onClick={wallet.refresh}>
+          <button type="button" className="link" onClick={wallet.refresh}>
             Refresh
           </button>
-          <button className="link" onClick={() => setPicking(true)}>
+          <button type="button" className="link" onClick={() => setPicking(true)}>
             Change
           </button>
-          <button className="link" onClick={wallet.disconnect}>
+          <button type="button" className="link" onClick={wallet.disconnect}>
             Disconnect
           </button>
         </>
       ) : (
-        <button onClick={() => setPicking(true)}>Connect wallet</button>
+        <button type="button" onClick={() => setPicking(true)}>Connect wallet</button>
       )}
       {picking && <WalletPicker onClose={() => setPicking(false)} />}
     </div>

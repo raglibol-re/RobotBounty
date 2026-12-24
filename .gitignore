@@ -5,3 +5,5 @@ MUJOCO_LOG.TXT
 .vercel/
 .env
 .env.local
+
+.local-media/

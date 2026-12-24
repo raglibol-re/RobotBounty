@@ -6,6 +6,7 @@
   "functions": {
     "api/*.py": {
       "includeFiles": "api/_lib/**",
+      "excludeFiles": "{public/**,dist/**,src/**,test/**,packages/**}",
       "maxDuration": 60,
       "memory": 1024
     }
