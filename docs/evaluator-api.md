@@ -14,7 +14,7 @@ app then only needs a different `VITE_EVALUATOR_URL`.
 {
   "ok": true,
   "evaluator": "G...",
-  "contract": "CD2VMQV3VZ5LWNQ3AAFNKZK3H2Y55GE4APETMNDZSDG2PLTLCWBD6FBI",
+  "contract": "CDHZXLCAPTHWXT34MMVXXLJKS66ELNA5YHWER7H565523LOEN2KAANRL",
   "terms_hash": "65bedceb9bc7e19919cc5bac367db63eb4cfe04c2bdc77acd1e5d43d48b9b0da",
   "max_bytes": 1000000
 }
@@ -74,7 +74,7 @@ before uploading, so the contributor can check it against the response and again
 | Variable | Meaning |
 |---|---|
 | `EVALUATOR_SECRET` | Secret key of the evaluator account (testnet). Server-side only. |
-| `ROBOTBOUNTY_CONTRACT` | Bounty contract, defaults to the D1 testnet deployment. |
+| `ROBOTBOUNTY_CONTRACT` | Bounty contract, must match the web app's `VITE_CONTRACT_ID`. Defaults to the first testnet deployment `CD2VMQV3…D6FBI`. |
 | `ROBOTBOUNTY_DB` | SQLite file for payout records, defaults to the system temp folder. |
 | `ALLOWED_ORIGINS` | Comma-separated origins that may call the API from another domain (CORS). |
 

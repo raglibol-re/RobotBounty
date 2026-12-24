@@ -1,6 +1,5 @@
-import { Link } from "react-router-dom";
 import manifest from "../../public/media/stacking-manifest.json";
-import { config } from "../config";
+import { accountUrl, config } from "../config";
 import { short } from "../lib/format";
 import { media } from "../lib/media";
 
@@ -44,7 +43,7 @@ export function DatasetPreview({ home = false }: { home?: boolean }) {
             <a className="button primary" href={media.manifest} download>Download manifest ↓</a>
             <a className="text-link" href={media.manifest}>View manifest ↗</a>
           </div>
-          {home && <Link className="text-link dataset-request" to={`/bounty/${manifest.bounty_id}`}>See the original bounty →</Link>}
+          {home && <a className="text-link dataset-request" href={accountUrl(manifest.contract)} target="_blank" rel="noreferrer">See the original contract ↗</a>}
         </div>
       </div>
     </section>

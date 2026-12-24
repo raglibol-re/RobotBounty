@@ -34,7 +34,7 @@ if (typeof window !== "undefined") {
 export const networks = {
   testnet: {
     networkPassphrase: "Test SDF Network ; September 2015",
-    contractId: "CD2VMQV3VZ5LWNQ3AAFNKZK3H2Y55GE4APETMNDZSDG2PLTLCWBD6FBI",
+    contractId: "CDHZXLCAPTHWXT34MMVXXLJKS66ELNA5YHWER7H565523LOEN2KAANRL",
   }
 } as const
 
@@ -50,7 +50,8 @@ export const Errors = {
   9: {message:"AlreadyPaid"},
   10: {message:"BudgetExhausted"},
   11: {message:"InsufficientFunds"},
-  12: {message:"NothingToRefund"}
+  12: {message:"NothingToRefund"},
+  13: {message:"TokenNotAllowed"}
 }
 
 
@@ -93,6 +94,12 @@ export interface Client {
   release: ({bounty_id, submission_id, contributor}: {bounty_id: u64, submission_id: Buffer, contributor: string}, options?: MethodOptions) => Promise<AssembledTransaction<null>>
 
   /**
+   * Construct and simulate a get_token transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns the token all bounties are paid in.
+   */
+  get_token: (options?: MethodOptions) => Promise<AssembledTransaction<string>>
+
+  /**
    * Construct and simulate a get_bounty transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   get_bounty: ({bounty_id}: {bounty_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Bounty>>
@@ -105,13 +112,16 @@ export interface Client {
 
   /**
    * Construct and simulate a create_bounty transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Creates a bounty. Funding happens separately via `fund`.
+   * Creates a bounty. `token` must be the token of this contract.
+   * Funding happens separately via `fund`.
    */
   create_bounty: ({requester, evaluator, token, reward, budget, deadline, terms_hash}: {requester: string, evaluator: string, token: string, reward: i128, budget: i128, deadline: u64, terms_hash: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<u64>>
 
 }
 export class Client extends ContractClient {
   static async deploy<T = Client>(
+        /** Constructor/Initialization Args for the contract's `__constructor` method */
+        {token}: {token: string},
     /** Options for initializing a Client as well as for calling a method, with extras specific to deploying. */
     options: MethodOptions &
       Omit<ContractClientOptions, "contractId"> & {
@@ -123,11 +133,11 @@ export class Client extends ContractClient {
         format?: "hex" | "base64";
       }
   ): Promise<AssembledTransaction<T>> {
-    return ContractClient.deploy(null, options)
+    return ContractClient.deploy({token}, options)
   }
   constructor(public readonly options: ContractClientOptions) {
     super(
-      new ContractSpec([ "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAADAAAAAAAAAANSW52YWxpZFJld2FyZAAAAAAAAAEAAAAAAAAADUludmFsaWRCdWRnZXQAAAAAAAACAAAAAAAAAA5EZWFkbGluZUluUGFzdAAAAAAAAwAAAAAAAAAOQm91bnR5Tm90Rm91bmQAAAAAAAQAAAAAAAAADUludmFsaWRBbW91bnQAAAAAAAAFAAAAAAAAAApPdmVyRnVuZGVkAAAAAAAGAAAAAAAAAA5EZWFkbGluZVBhc3NlZAAAAAAABwAAAAAAAAASRGVhZGxpbmVOb3RSZWFjaGVkAAAAAAAIAAAAAAAAAAtBbHJlYWR5UGFpZAAAAAAJAAAAAAAAAA9CdWRnZXRFeGhhdXN0ZWQAAAAACgAAAAAAAAARSW5zdWZmaWNpZW50RnVuZHMAAAAAAAALAAAAAAAAAA9Ob3RoaW5nVG9SZWZ1bmQAAAAADA==",
+      new ContractSpec([ "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAADQAAAAAAAAANSW52YWxpZFJld2FyZAAAAAAAAAEAAAAAAAAADUludmFsaWRCdWRnZXQAAAAAAAACAAAAAAAAAA5EZWFkbGluZUluUGFzdAAAAAAAAwAAAAAAAAAOQm91bnR5Tm90Rm91bmQAAAAAAAQAAAAAAAAADUludmFsaWRBbW91bnQAAAAAAAAFAAAAAAAAAApPdmVyRnVuZGVkAAAAAAAGAAAAAAAAAA5EZWFkbGluZVBhc3NlZAAAAAAABwAAAAAAAAASRGVhZGxpbmVOb3RSZWFjaGVkAAAAAAAIAAAAAAAAAAtBbHJlYWR5UGFpZAAAAAAJAAAAAAAAAA9CdWRnZXRFeGhhdXN0ZWQAAAAACgAAAAAAAAARSW5zdWZmaWNpZW50RnVuZHMAAAAAAAALAAAAAAAAAA9Ob3RoaW5nVG9SZWZ1bmQAAAAADAAAAAAAAAAPVG9rZW5Ob3RBbGxvd2VkAAAAAA0=",
         "AAAAAQAAAAAAAAAAAAAABkJvdW50eQAAAAAACwAAAAAAAAAGYnVkZ2V0AAAAAAALAAAAAAAAAAhkZWFkbGluZQAAAAYAAAAAAAAACWV2YWx1YXRvcgAAAAAAABMAAAAAAAAABmZ1bmRlZAAAAAAACwAAAAAAAAAEcGFpZAAAAAsAAAAAAAAAB3BheW91dHMAAAAABAAAAAAAAAAIcmVmdW5kZWQAAAALAAAAAAAAAAlyZXF1ZXN0ZXIAAAAAAAATAAAAAAAAAAZyZXdhcmQAAAAAAAsAAAAAAAAACnRlcm1zX2hhc2gAAAAAA+4AAAAgAAAAAAAAAAV0b2tlbgAAAAAAABM=",
         "AAAAAAAAAFNSZXF1ZXN0ZXIgbW92ZXMgZnVuZHMgaW50byB0aGUgY29udHJhY3QuIFRvdGFsIGZ1bmRpbmcgY2FuIG5ldmVyIGV4Y2VlZCB0aGUgYnVkZ2V0LgAAAAAEZnVuZAAAAAIAAAAAAAAACWJvdW50eV9pZAAAAAAAAAYAAAAAAAAABmFtb3VudAAAAAAACwAAAAA=",
         "AAAABQAAAAAAAAAAAAAADEJvdW50eUZ1bmRlZAAAAAEAAAANYm91bnR5X2Z1bmRlZAAAAAAAAAMAAAAAAAAACWJvdW50eV9pZAAAAAAAAAYAAAABAAAAAAAAAAZhbW91bnQAAAAAAAsAAAAAAAAAAAAAAAZmdW5kZWQAAAAAAAsAAAAAAAAAAg==",
@@ -136,9 +146,11 @@ export class Client extends ContractClient {
         "AAAAAAAAAIVPbmx5IHRoZSBldmFsdWF0b3IgY2FuIHJlbGVhc2UuIEVhY2ggc3VibWlzc2lvbiBpcyBwYWlkIGF0IG1vc3Qgb25jZSwKYW5kIHRvdGFsIHBheW91dHMgbmV2ZXIgZXhjZWVkIHRoZSBidWRnZXQgb3IgdGhlIGZ1bmRlZCBhbW91bnQuAAAAAAAAB3JlbGVhc2UAAAAAAwAAAAAAAAAJYm91bnR5X2lkAAAAAAAABgAAAAAAAAANc3VibWlzc2lvbl9pZAAAAAAAA+4AAAAgAAAAAAAAAAtjb250cmlidXRvcgAAAAATAAAAAA==",
         "AAAABQAAAAAAAAAAAAAADkJvdW50eVJlZnVuZGVkAAAAAAABAAAAD2JvdW50eV9yZWZ1bmRlZAAAAAACAAAAAAAAAAlib3VudHlfaWQAAAAAAAAGAAAAAQAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAAI=",
         "AAAABQAAAAAAAAAAAAAADlN1Ym1pc3Npb25QYWlkAAAAAAABAAAAD3N1Ym1pc3Npb25fcGFpZAAAAAAEAAAAAAAAAAlib3VudHlfaWQAAAAAAAAGAAAAAQAAAAAAAAANc3VibWlzc2lvbl9pZAAAAAAAA+4AAAAgAAAAAQAAAAAAAAALY29udHJpYnV0b3IAAAAAEwAAAAAAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAAC",
+        "AAAAAAAAACtSZXR1cm5zIHRoZSB0b2tlbiBhbGwgYm91bnRpZXMgYXJlIHBhaWQgaW4uAAAAAAlnZXRfdG9rZW4AAAAAAAAAAAAAAQAAABM=",
         "AAAAAAAAAAAAAAAKZ2V0X2JvdW50eQAAAAAAAQAAAAAAAAAJYm91bnR5X2lkAAAAAAAABgAAAAEAAAfQAAAABkJvdW50eQAA",
         "AAAAAAAAAEFSZXR1cm5zIHRoZSBjb250cmlidXRvciBhIHN1Ym1pc3Npb24gd2FzIHBhaWQgdG8sIGlmIGl0IHdhcyBwYWlkLgAAAAAAAApnZXRfcGF5b3V0AAAAAAACAAAAAAAAAAlib3VudHlfaWQAAAAAAAAGAAAAAAAAAA1zdWJtaXNzaW9uX2lkAAAAAAAD7gAAACAAAAABAAAD6AAAABM=",
-        "AAAAAAAAADhDcmVhdGVzIGEgYm91bnR5LiBGdW5kaW5nIGhhcHBlbnMgc2VwYXJhdGVseSB2aWEgYGZ1bmRgLgAAAA1jcmVhdGVfYm91bnR5AAAAAAAABwAAAAAAAAAJcmVxdWVzdGVyAAAAAAAAEwAAAAAAAAAJZXZhbHVhdG9yAAAAAAAAEwAAAAAAAAAFdG9rZW4AAAAAAAATAAAAAAAAAAZyZXdhcmQAAAAAAAsAAAAAAAAABmJ1ZGdldAAAAAAACwAAAAAAAAAIZGVhZGxpbmUAAAAGAAAAAAAAAAp0ZXJtc19oYXNoAAAAAAPuAAAAIAAAAAEAAAAG" ]),
+        "AAAAAAAAAFZTZXRzIHRoZSBvbmUgdG9rZW4gYm91bnRpZXMgY2FuIGJlIHBhaWQgaW4uIEl0IGNhbm5vdCBiZSBjaGFuZ2VkIGFmdGVyIHRoZSBkZXBsb3ltZW50LgAAAAAADV9fY29uc3RydWN0b3IAAAAAAAABAAAAAAAAAAV0b2tlbgAAAAAAABMAAAAA",
+        "AAAAAAAAAGRDcmVhdGVzIGEgYm91bnR5LiBgdG9rZW5gIG11c3QgYmUgdGhlIHRva2VuIG9mIHRoaXMgY29udHJhY3QuCkZ1bmRpbmcgaGFwcGVucyBzZXBhcmF0ZWx5IHZpYSBgZnVuZGAuAAAADWNyZWF0ZV9ib3VudHkAAAAAAAAHAAAAAAAAAAlyZXF1ZXN0ZXIAAAAAAAATAAAAAAAAAAlldmFsdWF0b3IAAAAAAAATAAAAAAAAAAV0b2tlbgAAAAAAABMAAAAAAAAABnJld2FyZAAAAAAACwAAAAAAAAAGYnVkZ2V0AAAAAAALAAAAAAAAAAhkZWFkbGluZQAAAAYAAAAAAAAACnRlcm1zX2hhc2gAAAAAA+4AAAAgAAAAAQAAAAY=" ]),
       options
     )
   }
@@ -146,6 +158,7 @@ export class Client extends ContractClient {
     fund: this.txFromJSON<null>,
         refund: this.txFromJSON<i128>,
         release: this.txFromJSON<null>,
+        get_token: this.txFromJSON<string>,
         get_bounty: this.txFromJSON<Bounty>,
         get_payout: this.txFromJSON<Option<string>>,
         create_bounty: this.txFromJSON<u64>

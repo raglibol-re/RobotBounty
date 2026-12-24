@@ -32,4 +32,5 @@ curl -fsS --max-time 60 "${BYPASS[@]}" "$EVALUATOR_URL/health" >/dev/null \
 curl -sS --max-time 30 -o /dev/null https://soroban-testnet.stellar.org \
   || fail "Stellar testnet RPC is not reachable."
 
-exec "$PYTHON" -m robotics.e2e --evaluator-url "$EVALUATOR_URL" "$@"
+CONTRACT="${ROBOTBOUNTY_CONTRACT:-CDHZXLCAPTHWXT34MMVXXLJKS66ELNA5YHWER7H565523LOEN2KAANRL}"
+exec "$PYTHON" -m robotics.e2e --evaluator-url "$EVALUATOR_URL" --contract "$CONTRACT" "$@"

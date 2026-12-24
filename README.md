@@ -64,8 +64,8 @@ cargo test
 
 ### 2. Contract
 
-The web app and the evaluator use the deployed contract
-`CD2VMQV3VZ5LWNQ3AAFNKZK3H2Y55GE4APETMNDZSDG2PLTLCWBD6FBI` by default. To deploy your own
+The web app uses the deployed contract
+`CDHZXLCAPTHWXT34MMVXXLJKS66ELNA5YHWER7H565523LOEN2KAANRL`. To deploy your own
 instance, run `./scripts/testnet-demo.sh` (deploys and exercises it) or:
 
 ```sh
@@ -75,9 +75,9 @@ stellar contract deploy --wasm target/wasm32v1-none/release/robotbounty_bounty.w
   -- --token CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA
 ```
 
-`--token` is the only token the new contract accepts, here Circle's testnet USDC. The contract
-deployed at the address above is from November 29, 2026 and does not have this restriction, nor
-the longer storage lifetime described in the [contract reference](#contract-reference).
+`--token` is the only token the new contract accepts, here Circle's testnet USDC. The first deployment
+from November 29, 2026, `CD2VMQV3VZ5LWNQ3AAFNKZK3H2Y55GE4APETMNDZSDG2PLTLCWBD6FBI`, is still
+used by the D2 and D3 evidence runs. It accepts any token.
 
 Then set the new id as `VITE_CONTRACT_ID` and `ROBOTBOUNTY_CONTRACT` below and regenerate the
 bindings with `stellar contract bindings typescript --network testnet --contract-id <id>
@@ -93,6 +93,7 @@ python robotics/fetch_assets.py             # pinned SO-101 model, about 18 MB
 
 stellar keys generate evaluator --network testnet --fund
 export EVALUATOR_SECRET=$(stellar keys secret evaluator)
+export ROBOTBOUNTY_CONTRACT=CDHZXLCAPTHWXT34MMVXXLJKS66ELNA5YHWER7H565523LOEN2KAANRL
 python -m robotics.http_api                 # http://127.0.0.1:8787
 ```
 
@@ -203,6 +204,7 @@ Set these variables for Production and Preview, for example with `vercel env add
 | Variable | Value |
 |---|---|
 | `VITE_CONTRACT_ID` | Bounty contract id |
+| `ROBOTBOUNTY_CONTRACT` | The same id, for the evaluator |
 | `VITE_RPC_URL` | `https://soroban-testnet.stellar.org` |
 | `VITE_NETWORK_PASSPHRASE` | `Test SDF Network ; September 2015` |
 | `VITE_USDC_CONTRACT` | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
