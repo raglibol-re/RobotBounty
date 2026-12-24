@@ -1,6 +1,6 @@
 """Full RobotBounty run on testnet through the evaluator's HTTP API.
 
-Creates fresh accounts and a test USDC asset, opens and funds a bounty that names the running
+Creates fresh accounts, buys test USDC, opens and funds a bounty that names the running
 evaluator, uploads one valid demonstration, uploads it again, waits for the deadline, refunds
 the rest, and writes a Markdown receipt with stellar.expert links.
 """
@@ -15,7 +15,7 @@ import sys
 import time
 
 import requests
-from stellar_sdk import Asset, Keypair, SorobanServer, scval, xdr
+from stellar_sdk import Keypair, SorobanServer, scval, xdr
 
 from . import testnet
 
@@ -76,19 +76,12 @@ def upload(url, bounty, contributor, payload):
 
 
 def provision(server):
-    issuer, requester, contributor = (Keypair.random() for _ in range(3))
-    for account in (issuer, requester, contributor):
-        requests.get(FRIENDBOT, params={"addr": account.public_key}, timeout=60).raise_for_status()
-    asset = Asset("USDC", issuer.public_key)
-    token = asset.contract_id(testnet.NETWORK)
-    deploy = testnet.builder(server, issuer).append_create_stellar_asset_contract_from_asset_op(asset)
-    testnet.submit(server, testnet.signed(server, deploy, issuer))
+    requester, contributor = Keypair.random(), Keypair.random()
     for account in (requester, contributor):
-        trust = testnet.builder(server, account).append_change_trust_op(asset)
-        testnet.submit(server, testnet.signed(server, trust, account, soroban=False))
-    mint = testnet.call(server, token, issuer, "mint", [scval.to_address(requester.public_key), scval.to_int128(BUDGET)])
-    testnet.submit(server, mint)
-    return issuer, requester, contributor, token
+        requests.get(FRIENDBOT, params={"addr": account.public_key}, timeout=60).raise_for_status()
+        testnet.trust_usdc(server, account)
+    testnet.buy_usdc(server, requester, BUDGET)
+    return requester, contributor, testnet.USDC.contract_id(testnet.NETWORK)
 
 
 def refund_after(server, contract, requester, bounty, deadline):
@@ -131,7 +124,7 @@ def receipt(path, facts):
         f"- [Requester]({acct(facts['requester'])})",
         f"- [Contributor]({acct(facts['contributor'])})",
         f"- [Evaluator]({acct(facts['evaluator'])}) (the hosted evaluator's key)",
-        f"- [Test USDC asset contract]({acct(facts['token'])}), issued by [this account]({acct(facts['issuer'])})",
+        f"- [Circle's test USDC asset contract]({acct(facts['token'])})",
         "",
     ]
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -166,8 +159,8 @@ def main():
         print(f"   submission id {submission_id}", flush=True)
 
         with SorobanServer(testnet.RPC) as server:
-            step("Create accounts with Friendbot and issue test USDC")
-            issuer, requester, contributor, token = provision(server)
+            step("Create accounts with Friendbot and buy test USDC")
+            requester, contributor, token = provision(server)
 
             step("Create and fund a bounty")
             deadline = int(time.time()) + args.deadline_seconds
@@ -215,7 +208,6 @@ def main():
         "fund": funded.transaction_hash, "payout": first["tx_hash"], "submission_id": submission_id,
         "duplicate": second, "refund": refunded.transaction_hash, "requester": requester.public_key,
         "contributor": contributor.public_key, "evaluator": evaluator, "token": token,
-        "issuer": issuer.public_key,
     }
     receipt(args.out, facts)
     step("Done")

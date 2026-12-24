@@ -1,11 +1,15 @@
 #![cfg(test)]
 extern crate std;
 
-use super::{BountyContract, BountyContractClient, Error};
+use super::{BountyContract, BountyContractClient, DataKey, Error, DAY_IN_LEDGERS, TTL_AFTER_DEADLINE};
 use soroban_sdk::{
-    testutils::{Address as _, Ledger, MockAuth, MockAuthInvoke},
+    testutils::{
+        storage::{Instance as _, Persistent as _},
+        Address as _, Ledger, MockAuth, MockAuthInvoke,
+    },
     token::{StellarAssetClient, TokenClient},
-    Address, BytesN, Env, IntoVal,
+    xdr::{ScErrorCode, ScErrorType},
+    Address, BytesN, Env, Error as HostError, IntoVal, InvokeError, Val, Vec,
 };
 
 const START: u64 = 1_000;
@@ -34,7 +38,7 @@ fn setup() -> Setup<'static> {
     let requester = Address::generate(&env);
     StellarAssetClient::new(&env, &sac.address()).mint(&requester, &1_000_0000000);
 
-    let contract_id = env.register(BountyContract, ());
+    let contract_id = env.register(BountyContract, (sac.address(),));
     let client = BountyContractClient::new(&env, &contract_id);
 
     Setup {
@@ -71,6 +75,27 @@ fn create_and_fund(s: &Setup, amount: i128) -> u64 {
     let id = create(s);
     s.client.fund(&id, &amount);
     id
+}
+
+/// From here on, `signer` signs this one call and nobody else signs anything.
+fn sign_only(s: &Setup, signer: &Address, fn_name: &str, args: Vec<Val>) {
+    s.env.mock_auths(&[MockAuth {
+        address: signer,
+        invoke: &MockAuthInvoke {
+            contract: &s.client.address,
+            fn_name,
+            args,
+            sub_invokes: &[],
+        },
+    }]);
+}
+
+/// The host refuses a call with a missing signature. The contract's own errors have another type.
+fn assert_unauthorized<T: std::fmt::Debug, E: std::fmt::Debug>(
+    result: Result<Result<T, E>, Result<HostError, InvokeError>>,
+) {
+    let refused = HostError::from_type_and_code(ScErrorType::Context, ScErrorCode::InvalidAction);
+    assert!(matches!(&result, Err(Ok(error)) if *error == refused), "{result:?}");
 }
 
 #[test]
@@ -177,19 +202,8 @@ fn release_without_evaluator_signature_fails() {
     let submission = sub(&s.env, 1);
 
     // Only the requester signs, the evaluator does not.
-    s.env.mock_auths(&[MockAuth {
-        address: &s.requester,
-        invoke: &MockAuthInvoke {
-            contract: &s.client.address,
-            fn_name: "release",
-            args: (id, submission.clone(), s.contributor.clone()).into_val(&s.env),
-            sub_invokes: &[],
-        },
-    }]);
-    assert!(s
-        .client
-        .try_release(&id, &submission, &s.contributor)
-        .is_err());
+    sign_only(&s, &s.requester, "release", (id, submission.clone(), s.contributor.clone()).into_val(&s.env));
+    assert_unauthorized(s.client.try_release(&id, &submission, &s.contributor));
     assert_eq!(s.token.balance(&s.contributor), 0);
 }
 
@@ -327,4 +341,140 @@ fn contract_balance_always_matches_bookkeeping() {
         .sum();
     assert_eq!(s.token.balance(&s.client.address), held);
     assert_eq!(held, 0);
+}
+
+#[test]
+fn create_rejects_other_tokens() {
+    let s = setup();
+    assert_eq!(s.client.get_token(), s.token.address);
+
+    let other = s
+        .env
+        .register_stellar_asset_contract_v2(Address::generate(&s.env))
+        .address();
+    assert_eq!(
+        s.client.try_create_bounty(
+            &s.requester,
+            &s.evaluator,
+            &other,
+            &REWARD,
+            &BUDGET,
+            &DEADLINE,
+            &terms(&s.env),
+        ),
+        Err(Ok(Error::TokenNotAllowed.into()))
+    );
+}
+
+#[test]
+fn create_without_requester_signature_fails() {
+    let s = setup();
+    let stranger = Address::generate(&s.env);
+    let t = terms(&s.env);
+    let args = (
+        s.requester.clone(),
+        s.evaluator.clone(),
+        s.token.address.clone(),
+        REWARD,
+        BUDGET,
+        DEADLINE,
+        t.clone(),
+    );
+    sign_only(&s, &stranger, "create_bounty", args.into_val(&s.env));
+    assert_unauthorized(s.client.try_create_bounty(
+        &s.requester,
+        &s.evaluator,
+        &s.token.address,
+        &REWARD,
+        &BUDGET,
+        &DEADLINE,
+        &t,
+    ));
+}
+
+#[test]
+fn fund_without_requester_signature_fails() {
+    let s = setup();
+    let id = create(&s);
+    sign_only(&s, &s.evaluator, "fund", (id, REWARD).into_val(&s.env));
+    assert_unauthorized(s.client.try_fund(&id, &REWARD));
+    assert_eq!(s.client.get_bounty(&id).funded, 0);
+}
+
+#[test]
+fn refund_without_requester_signature_fails() {
+    let s = setup();
+    let id = create_and_fund(&s, BUDGET);
+    s.env.ledger().set_timestamp(DEADLINE);
+    sign_only(&s, &s.evaluator, "refund", (id,).into_val(&s.env));
+    assert_unauthorized(s.client.try_refund(&id));
+    assert_eq!(s.token.balance(&s.client.address), BUDGET);
+}
+
+#[test]
+fn budget_that_is_no_multiple_of_the_reward_leaves_a_refund() {
+    let s = setup();
+    let budget = 2 * REWARD + REWARD / 2;
+    let id = s.client.create_bounty(
+        &s.requester,
+        &s.evaluator,
+        &s.token.address,
+        &REWARD,
+        &budget,
+        &DEADLINE,
+        &terms(&s.env),
+    );
+    s.client.fund(&id, &budget);
+    s.client.release(&id, &sub(&s.env, 1), &s.contributor);
+    s.client.release(&id, &sub(&s.env, 2), &s.contributor);
+    assert_eq!(
+        s.client.try_release(&id, &sub(&s.env, 3), &s.contributor),
+        Err(Ok(Error::BudgetExhausted.into()))
+    );
+
+    s.env.ledger().set_timestamp(DEADLINE);
+    assert_eq!(s.client.refund(&id), REWARD / 2);
+    assert_eq!(s.token.balance(&s.client.address), 0);
+}
+
+#[test]
+fn storage_outlives_the_deadline() {
+    let s = setup();
+    let days = 90;
+    let deadline = START + days * 24 * 60 * 60;
+    let expected = days as u32 * DAY_IN_LEDGERS + TTL_AFTER_DEADLINE;
+    let create_until = |deadline: u64| {
+        s.client.create_bounty(
+            &s.requester,
+            &s.evaluator,
+            &s.token.address,
+            &REWARD,
+            &BUDGET,
+            &deadline,
+            &terms(&s.env),
+        )
+    };
+
+    let id = create_until(deadline);
+    s.client.fund(&id, &BUDGET);
+    s.client.release(&id, &sub(&s.env, 1), &s.contributor);
+    s.env.as_contract(&s.client.address, || {
+        let storage = s.env.storage();
+        assert_eq!(storage.persistent().get_ttl(&DataKey::Bounty(id)), expected);
+        assert_eq!(storage.persistent().get_ttl(&DataKey::Payout(id, sub(&s.env, 1))), expected);
+        assert_eq!(storage.instance().get_ttl(), expected);
+    });
+
+    // A shorter bounty does not cut the contract's own lifetime.
+    create(&s);
+    s.env.as_contract(&s.client.address, || {
+        assert_eq!(s.env.storage().instance().get_ttl(), expected);
+    });
+
+    // A deadline beyond the network's limit gets the maximum instead of failing.
+    let far = create_until(u64::MAX);
+    s.env.as_contract(&s.client.address, || {
+        let storage = s.env.storage();
+        assert_eq!(storage.persistent().get_ttl(&DataKey::Bounty(far)), storage.max_ttl());
+    });
 }

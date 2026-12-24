@@ -17,6 +17,7 @@ describe("error mapping", () => {
   it("maps token errors that share a number with bounty errors", () => {
     expect(friendlyError(host(10), "fund")).toMatch(/USDC balance is too low/);
     expect(friendlyError(host(10), "release")).toBe("The bounty budget is used up.");
+    expect(friendlyError(host(13), "create_bounty")).toMatch(/only accepts its own USDC/);
     expect(friendlyError(host(13), "fund")).toMatch(/no USDC trustline/);
   });
 

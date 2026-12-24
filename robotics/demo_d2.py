@@ -3,7 +3,7 @@ from pathlib import Path
 import time
 
 import requests
-from stellar_sdk import Asset, Keypair, SorobanServer, scval
+from stellar_sdk import Keypair, SorobanServer, scval
 
 from . import testnet
 from .d2 import Duplicate, accept, export
@@ -25,20 +25,13 @@ def require_rejection(check, exception, label):
 
 
 def provision(server, contract):
-    issuer, requester, evaluator, contributor = (Keypair.random() for _ in range(4))
-    for account in (issuer, requester, evaluator, contributor):
+    requester, evaluator, contributor = (Keypair.random() for _ in range(3))
+    for account in (requester, evaluator, contributor):
         requests.get(FUNDBOT, params={"addr": account.public_key}, timeout=30).raise_for_status()
-    asset = Asset("USDC", issuer.public_key)
-    token = asset.contract_id(testnet.NETWORK)
-    deploy = testnet.builder(server, issuer).append_create_stellar_asset_contract_from_asset_op(asset)
-    testnet.submit(server, testnet.signed(server, deploy, issuer))
+    token = testnet.USDC.contract_id(testnet.NETWORK)
     for account in (requester, contributor):
-        trust = testnet.builder(server, account).append_change_trust_op(asset)
-        testnet.submit(server, testnet.signed(server, trust, account, soroban=False))
-    mint = testnet.call(server, token, issuer, "mint", [
-        scval.to_address(requester.public_key), scval.to_int128(2 * UNIT),
-    ])
-    testnet.submit(server, mint)
+        testnet.trust_usdc(server, account)
+    testnet.buy_usdc(server, requester, 2 * UNIT)
 
     create = testnet.call(server, contract, requester, "create_bounty", [
         scval.to_address(requester.public_key), scval.to_address(evaluator.public_key), scval.to_address(token),
@@ -49,7 +42,7 @@ def provision(server, contract):
     bounty = scval.from_uint64(testnet.returned(created))
     fund = testnet.call(server, contract, requester, "fund", [scval.to_uint64(bounty), scval.to_int128(2 * UNIT)])
     funded = testnet.submit(server, fund)
-    return bounty, token, issuer.public_key, evaluator, contributor.public_key, created, funded
+    return bounty, token, evaluator, contributor.public_key, created, funded
 
 
 def main():
@@ -72,10 +65,10 @@ def main():
     print("Creating and funding a bounty with test USDC.", flush=True)
 
     with SorobanServer(testnet.RPC) as server:
-        bounty, token, issuer, signer, contributor, created, funded = provision(server, args.contract)
+        bounty, token, signer, contributor, created, funded = provision(server, args.contract)
     print(f"Funded bounty {bounty}: {funded.transaction_hash}", flush=True)
     progress = {"network": "testnet", "contract": args.contract, "bounty_id": bounty,
-                "test_asset": f"USDC:{issuer}", "token_contract": token,
+                "test_asset": f"USDC:{testnet.USDC.issuer}", "token_contract": token,
                 "create_transaction": created.transaction_hash, "fund_transaction": funded.transaction_hash}
     (args.out / "evidence.json").write_bytes(canonical(progress))
 

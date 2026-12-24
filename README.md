@@ -71,8 +71,13 @@ instance, run `./scripts/testnet-demo.sh` (deploys and exercises it) or:
 ```sh
 stellar contract build
 stellar contract deploy --wasm target/wasm32v1-none/release/robotbounty_bounty.wasm \
-  --source <your-key> --network testnet
+  --source <your-key> --network testnet \
+  -- --token CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA
 ```
+
+`--token` is the only token the new contract accepts, here Circle's testnet USDC. The contract
+deployed at the address above is from November 29, 2026 and does not have this restriction, nor
+the longer storage lifetime described in the [contract reference](#contract-reference).
 
 Then set the new id as `VITE_CONTRACT_ID` and `ROBOTBOUNTY_CONTRACT` below and regenerate the
 bindings with `stellar contract bindings typescript --network testnet --contract-id <id>
@@ -116,7 +121,7 @@ With the evaluator running:
 ./scripts/e2e-demo.sh
 ```
 
-The script creates fresh accounts with Friendbot, issues a test USDC asset, creates and funds a
+The script creates fresh accounts with Friendbot, buys test USDC on the testnet exchange, creates and funds a
 bounty that names the evaluator, uploads a demonstration (accepted and paid), uploads it again
 (rejected as duplicate), waits for the deadline (about 3 minutes) and refunds the rest. It
 writes every stellar.expert link to [`docs/evidence/d3-run.md`](docs/evidence/d3-run.md). Each
@@ -229,17 +234,22 @@ diamond as favicon and app icon (`web/public/favicon.ico`, `icon-192.png`, `icon
 
 | Function | Who signs | What it does |
 |---|---|---|
-| `create_bounty(requester, evaluator, token, reward, budget, deadline, terms_hash)` | requester | Creates a bounty and returns its id. `terms_hash` is the SHA-256 of the canonical task terms. |
+| `__constructor(token)` | deployer | Sets the one token all bounties are paid in. It cannot be changed later. |
+| `create_bounty(requester, evaluator, token, reward, budget, deadline, terms_hash)` | requester | Creates a bounty and returns its id. `token` must be the contract's token. `terms_hash` is the SHA-256 of the canonical task terms. |
 | `fund(bounty_id, amount)` | requester | Moves tokens into the contract before the deadline. Total funding can never exceed the budget. |
 | `release(bounty_id, submission_id, contributor)` | evaluator | Pays `reward` for one accepted submission. `submission_id` is the SHA-256 of the submission file. |
 | `refund(bounty_id)` | requester | After the deadline, returns everything funded but not paid out. |
-| `get_bounty(bounty_id)` / `get_payout(bounty_id, submission_id)` | anyone | Read state; `get_payout` links a submission to the contributor it paid. |
+| `get_bounty(bounty_id)` / `get_payout(bounty_id, submission_id)` / `get_token()` | anyone | Read state; `get_payout` links a submission to the contributor it paid. |
 
-The contract enforces, with unit tests for each rule: only the evaluator can release; each
+The contract enforces, with unit tests for each rule: bounties use only the contract's token
+(`TokenNotAllowed`); only the evaluator can release; each
 submission id is paid at most once per bounty (`AlreadyPaid`); payouts never exceed the budget or
 the funded amount; releases happen only before the deadline, refunds only after it, and once.
 Every state change emits an event (`bounty_created`, `bounty_funded`, `submission_paid`,
 `bounty_refunded`).
+
+Bounties and payout records stay live in storage until 30 days after the deadline, as far as the
+network's maximum lifetime allows. After that they are archived, not deleted.
 
 **Terms hash.** The terms are a JSON document, hashed in canonical form: keys sorted, no spaces,
 non-ASCII escaped, one trailing newline, the same as Python's

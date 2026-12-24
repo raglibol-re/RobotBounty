@@ -14,11 +14,12 @@ const BOUNTY: Record<number, string> = {
   10: "The bounty budget is used up.",
   11: "The bounty is not funded enough to pay another reward.",
   12: "Nothing is left to refund.",
+  13: "This contract only accepts its own USDC token.",
 };
 
 // Which bounty errors each function can raise. Other codes come from the token contract.
 const RAISES: Record<Method, number[]> = {
-  create_bounty: [1, 2, 3],
+  create_bounty: [1, 2, 3, 13],
   fund: [4, 5, 6, 7],
   release: [4, 7, 9, 10, 11],
   refund: [4, 8, 12],

@@ -5,9 +5,10 @@ use soroban_sdk::{
     Address, BytesN, Env,
 };
 
+const SECONDS_PER_LEDGER: u64 = 5;
 const DAY_IN_LEDGERS: u32 = 17_280;
-const TTL_THRESHOLD: u32 = 7 * DAY_IN_LEDGERS;
-const TTL_EXTEND_TO: u32 = 30 * DAY_IN_LEDGERS;
+/// How long entries stay live past the deadline, so the requester has time to refund.
+const TTL_AFTER_DEADLINE: u32 = 30 * DAY_IN_LEDGERS;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -25,6 +26,7 @@ pub enum Error {
     BudgetExhausted = 10,
     InsufficientFunds = 11,
     NothingToRefund = 12,
+    TokenNotAllowed = 13,
 }
 
 #[contracttype]
@@ -46,6 +48,7 @@ pub struct Bounty {
 #[contracttype]
 #[derive(Clone)]
 enum DataKey {
+    Token,
     NextId,
     Bounty(u64),
     Payout(u64, BytesN<32>),
@@ -98,7 +101,13 @@ pub struct BountyContract;
 
 #[contractimpl]
 impl BountyContract {
-    /// Creates a bounty. Funding happens separately via `fund`.
+    /// Sets the one token bounties can be paid in. It cannot be changed after the deployment.
+    pub fn __constructor(env: Env, token: Address) {
+        env.storage().instance().set(&DataKey::Token, &token);
+    }
+
+    /// Creates a bounty. `token` must be the token of this contract.
+    /// Funding happens separately via `fund`.
     pub fn create_bounty(
         env: Env,
         requester: Address,
@@ -111,6 +120,9 @@ impl BountyContract {
     ) -> u64 {
         requester.require_auth();
 
+        if token != Self::get_token(env.clone()) {
+            panic_with_error!(&env, Error::TokenNotAllowed);
+        }
         if reward <= 0 {
             panic_with_error!(&env, Error::InvalidReward);
         }
@@ -124,7 +136,6 @@ impl BountyContract {
         let instance = env.storage().instance();
         let bounty_id: u64 = instance.get(&DataKey::NextId).unwrap_or(0);
         instance.set(&DataKey::NextId, &(bounty_id + 1));
-        instance.extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
 
         let bounty = Bounty {
             requester: requester.clone(),
@@ -214,7 +225,7 @@ impl BountyContract {
         }
 
         persistent.set(&payout_key, &contributor);
-        persistent.extend_ttl(&payout_key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        extend_ttl(&env, &payout_key, bounty.deadline);
 
         bounty.paid = paid;
         bounty.payouts += 1;
@@ -267,6 +278,11 @@ impl BountyContract {
         remaining
     }
 
+    /// Returns the token all bounties are paid in.
+    pub fn get_token(env: Env) -> Address {
+        env.storage().instance().get(&DataKey::Token).unwrap()
+    }
+
     pub fn get_bounty(env: Env, bounty_id: u64) -> Bounty {
         load_bounty(&env, bounty_id)
     }
@@ -288,9 +304,22 @@ fn load_bounty(env: &Env, bounty_id: u64) -> Bounty {
 
 fn save_bounty(env: &Env, bounty_id: u64, bounty: &Bounty) {
     let key = DataKey::Bounty(bounty_id);
-    let persistent = env.storage().persistent();
-    persistent.set(&key, bounty);
-    persistent.extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    env.storage().persistent().set(&key, bounty);
+    extend_ttl(env, &key, bounty.deadline);
+}
+
+/// Keeps an entry and the contract itself live until some time after the bounty's deadline,
+/// or for as long as the network allows if the deadline is further away than that.
+fn extend_ttl(env: &Env, key: &DataKey, deadline: u64) {
+    let storage = env.storage();
+    let ledgers_left = deadline.saturating_sub(env.ledger().timestamp()) / SECONDS_PER_LEDGER;
+    let ttl = ledgers_left
+        .saturating_add(TTL_AFTER_DEADLINE as u64)
+        .min(storage.max_ttl() as u64) as u32;
+    // Skip extensions of less than a day, so that not every call pays rent.
+    let threshold = ttl.saturating_sub(DAY_IN_LEDGERS);
+    storage.persistent().extend_ttl(key, threshold, ttl);
+    storage.instance().extend_ttl(threshold, ttl);
 }
 
 #[cfg(test)]
