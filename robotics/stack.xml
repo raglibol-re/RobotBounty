@@ -1,0 +1,31 @@
+<mujoco model="RobotBounty SO-101 stacking">
+  <compiler angle="radian"/>
+  <option integrator="implicitfast" timestep="0.004166666666666667" cone="elliptic"
+          iterations="10" ls_iterations="20" impratio="10"/>
+  <statistic center="0.16 0 0.09" extent="0.55"/>
+  <asset>
+    <model name="arm" file=".assets/robotstudio_so101/so101.xml"/>
+    <texture type="skybox" builtin="gradient" rgb1="0.66 0.73 0.8" rgb2="0.24 0.29 0.35" width="128" height="768"/>
+  </asset>
+  <worldbody>
+    <light directional="true" pos="0 -0.3 1" dir="0 0.3 -1"/>
+    <light directional="true" pos="0 0.5 0.7" dir="0 -0.45 -1" diffuse="0.25 0.25 0.25"/>
+    <geom name="table" type="box" pos="0.13 0 -0.02" size="0.4 0.34 0.02" rgba="0.65 0.57 0.47 1"/>
+    <body name="mount">
+      <attach model="arm" body="base" prefix="arm/"/>
+    </body>
+    <body name="cube" pos="0.23 -0.065 0.015">
+      <freejoint/>
+      <geom name="top_block" type="box" size="0.015 0.015 0.015" mass="0.012" condim="4"
+            friction="1 0.03 0.003" rgba="0.12 0.32 0.92 1"/>
+    </body>
+    <body name="base" pos="0.225 0.087 0.016">
+      <freejoint/>
+      <geom name="base_block" type="box" size="0.032 0.032 0.016" mass="0.080" condim="4"
+            friction="1 0.03 0.003" rgba="0.09 0.48 0.30 1"/>
+    </body>
+    <camera name="front" pos="0.49 -0.31 0.28"
+            xyaxes="0.67 0.74 0 -0.34 0.31 0.89" fovy="55"/>
+    <camera name="overhead" pos="0.18 0 0.54" xyaxes="0 -1 0 1 0 0" fovy="56"/>
+  </worldbody>
+</mujoco>

@@ -28,7 +28,7 @@ echo "== Build and deploy"
 stellar contract build
 CONTRACT=$(stellar contract deploy \
   --wasm target/wasm32v1-none/release/robotbounty_bounty.wasm \
-  --source requester --alias robotbounty)
+  --source requester --alias robotbounty -- --token usdc)
 
 TERMS_HASH=$(printf 'task: stack objects v1; license: CC-BY-4.0' | sha256sum | cut -d' ' -f1)
 DEADLINE=$(( $(date +%s) + WAIT ))
