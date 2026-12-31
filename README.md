@@ -291,20 +291,8 @@ user accounts other than the wallet, a custom token.
 
 ## Researcher feedback
 
-Feedback from robotics researchers who tried RobotBounty. Entries are added as feedback comes in.
+For our first interview, we spoke with **Muayad Chalabi**, a robotics researcher with a background at Fraunhofer EMFT and TUM. He has built simulated manipulation datasets himself and shared an early handheld gripper prototype for collecting demonstrations. We followed up with **Alba María Téllez Fernández**, a robotics startup founder and embodied AI researcher and engineer whose work spans simulation, robot learning, and warehouse automation. We wanted her perspective on when an applied robotics team could use demonstrations collected outside its own setup.
 
-### Entry 1
+**Muayad’s interview identified a practical barrier to participation.** A marketplace that requires contributors to own a robot starts with a limited pool of collectors. Muayad shared an early Universal Manipulation Interface (UMI) prototype, a handheld gripper for recording manipulation demonstrations, with an estimated hardware cost of around €25. This suggested a pilot for RobotBounty. We could sponsor and ship standardized kits to a small group of contributors, then pay them separately for recordings that meet a buyer’s requirements.
 
-- **Name / role:**
-- **Institution:**
-- **Date:**
-- **Feedback:**
-- **What we changed in response:**
-
-### Entry 2
-
-- **Name / role:**
-- **Institution:**
-- **Date:**
-- **Feedback:**
-- **What we changed in response:**
+**Our conversation with Alba helped frame what the pilot would need to establish.** We discussed when teams collect data in-house and whether recordings from a shared gripper setup could serve a team training on its own robot. Before distributing kits, the next step would be to agree on one task and have a prospective buyer assess a small sample. The prototype cost is an initial estimate. The pilot would measure the full cost per usable episode, including setup, shipping, and review.
